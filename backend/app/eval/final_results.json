@@ -1,0 +1,16 @@
+{
+  "timestamp": "2026-10-31 23:27:16",
+  "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+  "sample_count": 5,
+  "recall@1": 0.8,
+  "recall@3": 0.8,
+  "recall@5": 0.8,
+  "mrr": 0.8,
+  "ndcg@5": 0.8,
+  "faithfulness": 1.0,
+  "citation_precision": 1.0,
+  "retrieval_latency_p50_ms": 72.85,
+  "retrieval_latency_p95_ms": 112.03,
+  "generation_latency_p50_ms": 1395.72,
+  "generation_latency_p95_ms": 1725.89
+}

@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalMind — NotebookLM Studio</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Markdown & Mermaid.js libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+  <link rel="stylesheet" href="/studio/styles.css" />
+</head>
+<body>
+
+  <!-- =========================================================================
+       VIEW 1: NOTEBOOKLM HOME DASHBOARD
+       ========================================================================= -->
+  <div id="viewHome">
+    <!-- Home Header -->
+    <header class="app-header" style="padding: 0; margin-bottom: 2rem; border-bottom: 1px solid var(--md-sys-color-outline);">
+      <div class="header-left">
+        <div class="app-brand">
+          <div class="app-brand-logo">📓</div>
+          <span>NotebookLM</span>
+          <span class="app-brand-badge">Local Mind</span>
+        </div>
+      </div>
+
+      <!-- Search Notebooks -->
+      <div class="header-search">
+        <span style="color: var(--md-sys-color-on-surface-muted);">🔍</span>
+        <input type="text" id="homeSearchInput" placeholder="Search notebooks..." />
+      </div>
+
+      <div class="header-right">
+        <div class="status-pill">
+          <div class="status-dot"></div>
+          <span>100% Offline & Air-Gapped</span>
+        </div>
+        <div class="model-pill">Qwen 2.5 3B / Llama 3.2</div>
+        <button class="user-avatar-btn" id="homeUserAvatar" title="Local Researcher">AD</button>
+      </div>
+    </header>
+
+    <!-- Welcome Hero -->
+    <section class="home-hero">
+      <h1>Notebooks</h1>
+      <p>Ground your thoughts and research with air-gapped document intelligence. Zero data leaves your machine.</p>
+    </section>
+
+    <!-- Notebooks Grid -->
+    <section>
+      <div class="home-section-title">
+        <span>Recent Notebooks</span>
+        <span id="homeNotebookCount" style="font-size: 0.85rem; color: var(--md-sys-color-on-surface-muted);">0 notebooks</span>
+      </div>
+
+      <div id="notebooksGrid" class="notebooks-grid">
+        <!-- "+ New Notebook" Card -->
+        <div id="btnCardCreateNotebook" class="card-new-notebook">
+          <div class="plus-icon-container">➕</div>
+          <div>
+            <div style="font-weight: 700; font-size: 1.05rem; margin-bottom: 0.2rem;">New notebook</div>
+            <div style="font-size: 0.8rem; color: var(--md-sys-color-on-surface-muted);">Upload PDF, DOCX, or text notes</div>
+          </div>
+        </div>
+
+        <!-- Dynamic Notebook Cards Rendered via JS -->
+      </div>
+    </section>
+  </div>
+
+  <!-- =========================================================================
+       VIEW 2: NOTEBOOK STUDIO WORKSPACE
+       ========================================================================= -->
+  <div id="viewStudio" style="display: none;">
+    <!-- Studio Navbar -->
+    <nav class="studio-navbar">
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <button id="btnBackToHome" class="btn-back" title="Back to Notebooks Dashboard">
+          <span>←</span>
+          <span>Notebooks</span>
+        </button>
+        <button id="btnToggleSources" class="panel-toggle-btn" title="Toggle Sources Sidebar">◨</button>
+        <div style="display: flex; align-items: center; gap: 0.4rem;">
+          <span style="font-size: 1.15rem;">📓</span>
+          <input type="text" id="studioWorkspaceTitle" class="studio-title-editable" value="Research Notebook" />
+        </div>
+      </div>
+
+      <!-- Center-Right Session / Chat History Picker -->
+      <div style="display: flex; align-items: center; gap: 0.6rem;">
+        <div style="display: flex; align-items: center; gap: 0.4rem; background: var(--md-sys-color-surface-container); padding: 0.25rem 0.65rem; border-radius: 9999px; border: 1px solid var(--md-sys-color-outline);">
+          <span style="font-size: 0.8rem; color: var(--md-sys-color-primary);">💬</span>
+          <select id="chatSessionSelect" class="session-select">
+            <option value="">New Conversation</option>
+          </select>
+          <button id="btnNewSession" class="panel-toggle-btn" title="Start New Chat Session" style="padding: 0.2rem 0.4rem; font-size: 0.85rem;">➕</button>
+        </div>
+
+        <div class="status-pill">
+          <div class="status-dot"></div>
+          <span>Grounded RAG</span>
+        </div>
+        <button id="btnToggleStudio" class="panel-toggle-btn" title="Toggle Studio Artifacts">◧</button>
+      </div>
+    </nav>
+
+    <!-- 3-Column Studio Grid -->
+    <div class="studio-grid">
+
+      <!-- Left Column: Sources Drawer -->
+      <aside id="panelSources" class="studio-sources">
+        <div class="sources-header">
+          <div style="font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 0.4rem;">
+            <span>Sources</span>
+            <span id="sourcesBadgeCount" style="font-size: 0.75rem; color: var(--md-sys-color-on-surface-muted); font-weight: normal;">(0)</span>
+          </div>
+          <button id="btnStudioAddSource" class="btn-pill-primary">
+            <span>➕</span> Add source
+          </button>
+        </div>
+
+        <div class="sources-batch-bar">
+          <label style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+            <input type="checkbox" id="selectAllSources" checked style="accent-color: var(--md-sys-color-primary);" />
+            <span>Select all sources</span>
+          </label>
+          <span id="selectedCountLabel" style="color: var(--md-sys-color-primary); font-weight: 600;">0 selected</span>
+        </div>
+
+        <div id="studioSourcesList" class="sources-scroll-area">
+          <!-- Source Cards injected via JS -->
+          <div style="text-align: center; color: var(--md-sys-color-on-surface-muted); padding: 3rem 1rem; font-size: 0.85rem;">
+            No sources attached yet.<br>Click <strong>Add source</strong> to ground this notebook.
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Column: Grounded Chat Studio -->
+      <main class="studio-chat">
+        <!-- Floating Citation Excerpt Popover -->
+        <div id="citationPopover" class="citation-popover"></div>
+
+        <div id="studioChatHistory" class="chat-history-scroll">
+          <!-- NotebookLM Zero-State (Shown when no chat messages) -->
+          <div id="chatZeroState" class="zero-state-container">
+            <div class="zero-state-icon">✨</div>
+            <h2 id="zeroStateTitle" class="zero-state-title">Research Notebook</h2>
+            <p id="zeroStateDesc" class="zero-state-desc">
+              Ask questions across your selected sources. LocalMind AI reads your uploaded documents, preserves citation grounding, and keeps all personal notes 100% offline.
+            </p>
+
+            <div class="zero-state-chips">
+              <button class="zero-chip-btn" data-prompt="Summarize all documents in this notebook with key bullet points">
+                <span>📄 Summarize all sources</span>
+                <span>➔</span>
+              </button>
+              <button class="zero-chip-btn" data-prompt="Generate a structured concept mind-map from the attached research">
+                <span>🗺️ Generate knowledge mind-map</span>
+                <span>➔</span>
+              </button>
+              <button class="zero-chip-btn" data-prompt="What are the key takeaways and main conclusions across these documents?">
+                <span>📋 Extract key takeaways</span>
+                <span>➔</span>
+              </button>
+              <button class="zero-chip-btn" data-prompt="Which documents and files are stored in this workspace?">
+                <span>📁 List workspace sources</span>
+                <span>➔</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Chat messages dynamically rendered here -->
+        </div>
+
+        <!-- Chat Input Bar -->
+        <div class="studio-chat-input-bar">
+          <div class="chat-input-pill">
+            <button id="btnInputAttach" class="panel-toggle-btn" title="Add Source File" style="font-size: 1.1rem;">📎</button>
+            <span id="inputSourcesIndicator" style="font-size: 0.75rem; background: rgba(255,255,255,0.06); padding: 0.2rem 0.5rem; border-radius: 9999px; color: var(--md-sys-color-primary); white-space: nowrap;">0 sources</span>
+            <textarea id="studioChatInput" placeholder="Ask a question about your sources or start brainstorming..." rows="1"></textarea>
+            <button id="btnStudioSend" class="btn-send-pill" title="Send Message">➤</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Column: Studio Artifacts Drawer -->
+      <aside id="panelStudio" class="studio-artifacts">
+        <div class="artifacts-header">
+          <span>Studio</span>
+          <span style="font-size: 0.75rem; color: var(--md-sys-color-secondary); font-weight: normal;">Notebook Artifacts</span>
+        </div>
+
+        <div class="artifacts-scroll-area">
+          
+          <!-- 1. Google NotebookLM Iconic Audio Overview Tile -->
+          <div class="audio-overview-card">
+            <div class="audio-card-badge">
+              <span>🎙️</span> Audio Overview
+            </div>
+            <div class="audio-card-title">Deep Dive Conversation</div>
+            <p class="audio-card-desc">
+              Two AI hosts synthesize your documents into a lively discussion with key takeaways.
+            </p>
+            <button id="btnGenerateAudioOverview" class="btn-generate-audio">
+              <span>⚡</span> Generate Audio Script
+            </button>
+
+            <!-- Audio Player Simulation -->
+            <div id="audioPlayerWidget" class="audio-player-widget">
+              <div class="audio-player-controls">
+                <button id="btnPlayPauseAudio" class="btn-play-pause">▶</button>
+                <div class="audio-waveform-bars" id="audioWaveform">
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                </div>
+                <span id="audioTimer" style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--md-sys-color-secondary);">0:00 / 2:30</span>
+              </div>
+              <div id="audioOverviewResult" style="margin-top: 0.75rem; font-size: 0.8rem; line-height: 1.5; max-height: 180px; overflow-y: auto; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 0.5rem;"></div>
+            </div>
+          </div>
+
+          <!-- 2. Concept Mind-Map Tile (Mermaid.js) -->
+          <div class="studio-tile-card">
+            <div class="studio-tile-header">
+              <div class="studio-tile-title">
+                <span>🗺️</span> Concept Mind-Map
+              </div>
+              <button id="btnTriggerMindmap" class="btn-tile-action">Generate</button>
+            </div>
+            <p class="studio-tile-desc">Visualize the hierarchical architecture of your sources in an interactive graph.</p>
+            <div id="studioMindmapArea" class="mermaid-viewport" style="display: none;"></div>
+          </div>
+
+          <!-- 3. Briefing Document Tile -->
+          <div class="studio-tile-card">
+            <div class="studio-tile-header">
+              <div class="studio-tile-title">
+                <span>📄</span> Executive Briefing
+              </div>
+              <button id="btnTriggerBriefing" class="btn-tile-action">Synthesize</button>
+            </div>
+            <p class="studio-tile-desc">Creates a comprehensive briefing document with study notes and FAQ.</p>
+            <div id="studioBriefingArea" style="display: none; margin-top: 0.5rem; font-size: 0.82rem; line-height: 1.55;"></div>
+          </div>
+
+          <!-- 4. Persistent Memory Vault Tile -->
+          <div class="studio-tile-card">
+            <div class="studio-tile-header">
+              <div class="studio-tile-title">
+                <span>🧠</span> Memory Vault
+              </div>
+              <button id="btnStudioAddMemory" class="btn-tile-action">+ Add Fact</button>
+            </div>
+            <p class="studio-tile-desc">Stored user context automatically recalled during multi-turn chats.</p>
+            <div id="studioMemoryList" style="display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem;"></div>
+          </div>
+
+          <!-- 5. Android Mobile Offline Index -->
+          <div class="studio-tile-card">
+            <div class="studio-tile-header">
+              <div class="studio-tile-title">
+                <span>📱</span> Mobile Offline Index
+              </div>
+              <button id="btnTriggerOfflineExport" class="btn-tile-action">Export JSON</button>
+            </div>
+            <p class="studio-tile-desc">Package this notebook for on-device GGUF inference in the Android app.</p>
+          </div>
+
+        </div>
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODALS
+       ========================================================================= -->
+
+  <!-- Modal: Create New Notebook -->
+  <div id="modalNewNotebook" class="google-modal-backdrop">
+    <div class="google-modal-surface">
+      <div class="modal-title-row">
+        <h3>Create Notebook</h3>
+        <button id="btnCloseNewNotebookModal" class="btn-back" style="padding: 0.2rem 0.5rem;">✕</button>
+      </div>
+      <div>
+        <label style="font-size: 0.8rem; font-weight: 600; color: var(--md-sys-color-on-surface-variant); display: block; margin-bottom: 0.35rem;">Notebook Name</label>
+        <input type="text" id="inputNewNotebookName" class="google-input" placeholder="e.g. LocalMind Literature Survey" />
+      </div>
+      <div>
+        <label style="font-size: 0.8rem; font-weight: 600; color: var(--md-sys-color-on-surface-variant); display: block; margin-bottom: 0.35rem;">Description (Optional)</label>
+        <input type="text" id="inputNewNotebookDesc" class="google-input" placeholder="e.g. Privacy-preserving edge AI evaluation" />
+      </div>
+      <button id="btnSubmitCreateNotebook" class="btn-pill-primary" style="justify-content: center; padding: 0.75rem; font-size: 0.95rem;">
+        Create Notebook
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal: Add Sources (File or Text) -->
+  <div id="modalAddSources" class="google-modal-backdrop">
+    <div class="google-modal-surface">
+      <div class="modal-title-row">
+        <h3>Add Sources to Notebook</h3>
+        <button id="btnCloseAddSourcesModal" class="btn-back" style="padding: 0.2rem 0.5rem;">✕</button>
+      </div>
+
+      <div style="display: flex; gap: 0.5rem; border-bottom: 1px solid var(--md-sys-color-outline); padding-bottom: 0.5rem;">
+        <button id="modalTabFileBtn" class="btn-pill-primary" style="background: var(--md-sys-color-surface-container-highest);">📁 Upload Files</button>
+        <button id="modalTabTextBtn" class="btn-pill-primary" style="background: transparent; color: var(--md-sys-color-on-surface-variant);">✍️ Paste Text</button>
+      </div>
+
+      <!-- File Pane -->
+      <div id="modalPaneFile">
+        <div id="modalDropZone" style="border: 2px dashed var(--md-sys-color-outline); border-radius: 16px; padding: 2.5rem 1.5rem; text-align: center; cursor: pointer; background: rgba(0,0,0,0.2);">
+          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📄</div>
+          <p style="font-weight: 600; margin-bottom: 0.25rem;">Drag & drop PDF, DOCX, or TXT</p>
+          <p style="font-size: 0.8rem; color: var(--md-sys-color-on-surface-muted);">or click to browse your computer</p>
+          <input type="file" id="modalFileInput" accept=".pdf,.docx,.txt" style="display: none;" />
+        </div>
+        <div id="modalUploadStatus" style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--md-sys-color-primary); display: none;"></div>
+      </div>
+
+      <!-- Text Pane -->
+      <div id="modalPaneText" style="display: none;">
+        <div style="margin-bottom: 0.75rem;">
+          <label style="font-size: 0.8rem; font-weight: 600; display: block; margin-bottom: 0.35rem;">Document Title</label>
+          <input type="text" id="modalPasteTitle" class="google-input" placeholder="e.g. Meeting_Notes.txt" />
+        </div>
+        <div style="margin-bottom: 0.75rem;">
+          <label style="font-size: 0.8rem; font-weight: 600; display: block; margin-bottom: 0.35rem;">Text Content</label>
+          <textarea id="modalPasteContent" class="google-input" rows="6" placeholder="Paste research notes or raw text here..."></textarea>
+        </div>
+        <button id="btnSubmitPasteSource" class="btn-pill-primary" style="width: 100%; justify-content: center; padding: 0.7rem;">
+          Save & Vectorize into Notebook
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Document Chunks Viewer -->
+  <div id="modalDocChunks" class="google-modal-backdrop">
+    <div class="google-modal-surface" style="max-width: 720px; max-height: 85vh;">
+      <div class="modal-title-row">
+        <h3 id="docChunksViewerTitle">Source Details & Vectors</h3>
+        <button id="btnCloseDocChunksModal" class="btn-back" style="padding: 0.2rem 0.5rem;">✕</button>
+      </div>
+      <div id="docChunksMeta" style="font-size: 0.82rem; color: var(--md-sys-color-on-surface-muted);"></div>
+      <div id="docChunksList" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; max-height: 60vh;"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Add Memory Fact -->
+  <div id="modalAddMemory" class="google-modal-backdrop">
+    <div class="google-modal-surface">
+      <div class="modal-title-row">
+        <h3>Add User Fact to Memory Vault</h3>
+        <button id="btnCloseMemoryModal" class="btn-back" style="padding: 0.2rem 0.5rem;">✕</button>
+      </div>
+      <div>
+        <label style="font-size: 0.8rem; font-weight: 600; display: block; margin-bottom: 0.35rem;">Title / Category</label>
+        <input type="text" id="inputMemoryTitle" class="google-input" placeholder="e.g. Research Focus / Degree" />
+      </div>
+      <div>
+        <label style="font-size: 0.8rem; font-weight: 600; display: block; margin-bottom: 0.35rem;">Fact Detail</label>
+        <textarea id="inputMemoryContent" class="google-input" rows="3" placeholder="e.g. Anuj is developing LocalMind AI for the state-level hackathon."></textarea>
+      </div>
+      <button id="btnSubmitMemoryFact" class="btn-pill-primary" style="justify-content: center; padding: 0.7rem;">
+        Save Fact to Vault
+      </button>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script src="/studio/app.js"></script>
+</body>
+</html>

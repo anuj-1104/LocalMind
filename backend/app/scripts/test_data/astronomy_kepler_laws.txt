@@ -1,0 +1,15 @@
+KEPLER'S LAWS OF PLANETARY MOTION AND CELESTIAL MECHANICS
+
+1. Historical Foundations:
+Between 1609 and 1619, German mathematician and astronomer Johannes Kepler formulated three fundamental empirical laws governing the orbital kinematics of astronomical bodies orbiting a central gravitational attractor. These laws superseded the classical Ptolemaic and Copernican circular orbit models and provided the empirical cornerstone for Sir Isaac Newton's universal law of gravitation.
+
+2. Kepler's First Law (The Law of Ellipses):
+Kepler's First Law states that the orbit of every planet is an ellipse with the Sun situated at one of the two foci. An ellipse is characterized by its semi-major axis (a) and its eccentricity (e), which measures the degree of elongation from a perfect circle (0 <= e < 1). The closest approach of a planet to the Sun is termed perihelion, while the farthest orbital distance is known as aphelion. The Sun does not occupy the center of the orbital ellipse, but rather one focus, while the opposite focus remains empty in space.
+
+3. Kepler's Second Law (The Law of Equal Areas):
+Kepler's Second Law states that a line segment joining a planet and the Sun sweeps out equal areas during equal intervals of time. Mathematically, the areal velocity dA/dt is constant throughout the orbit: dA/dt = L / (2m), where L is orbital angular momentum and m is planetary mass. Because angular momentum is conserved in a central force field, planets travel significantly faster at perihelion (where gravitational force is strongest) and noticeably slower at aphelion (where gravitational force is weakest).
+
+4. Kepler's Third Law (The Harmonic Law):
+Kepler's Third Law states that the square of the orbital period (P) of a planet is directly proportional to the cube of the semi-major axis (a) of its orbit. Expressed algebraically: P^2 = a^3, when period P is measured in Earth years and distance a in astronomical units (AU). Newton generalized this law by incorporating the gravitational constant G and the sum of masses (M_sun + m_planet):
+P^2 = (4 * pi^2 * a^3) / [G * (M_sun + m_planet)].
+This law allows astronomers to accurately determine the masses of distant celestial objects, exoplanets, and binary star systems based purely on observed orbital periods and semi-major axes.
