@@ -1,0 +1,27 @@
+/**
+ * LocalMind AI — Reusable Component Library.
+ * Single source of exports for all design system primitives and components.
+ */
+
+export * from './AppText';
+export * from './Avatar';
+export * from './Button';
+export * from './Card';
+export * from './Chip';
+export * from './Divider';
+export * from './ErrorBoundary';
+export * from './FloatingActionButton';
+export * from './FormField';
+export * from './HeaderBar';
+export * from './Icon';
+export * from './ListItem';
+export * from './Loader';
+export * from './OfflineBanner';
+export * from './PressableScale';
+export * from './Screen';
+export * from './States';
+export * from './SwitchRow';
+export * from './AudioWaveform';
+export * from './AudioOrbVisualizer';
+export * from './ChatBubble';
+

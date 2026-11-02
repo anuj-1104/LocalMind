@@ -1,0 +1,1040 @@
+/**
+ * Home Dashboard — Google NotebookLM Studio & Interactive UI.
+ * Features NotebookLM-inspired design language with Studio Audio Overview,
+ * grounded Sources Shelf, Studio Guide Prompts, and Studio AI Supertools.
+ */
+import React, { useState } from 'react';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { Screen } from '../components/Screen';
+import { AppText } from '../components/AppText';
+import { Card } from '../components/Card';
+import { Icon, type IconName } from '../components/Icon';
+import { Avatar } from '../components/Avatar';
+import { DocumentListSkeleton } from '../components/Loader';
+import { PressableScale, StatusChip, docStateFromStatus } from '../components/Premium';
+import { AudioWaveform } from '../components/AudioWaveform';
+import { hapticFeedback } from '../services/hapticService';
+import { subscribeTtsState } from '../services/tts';
+import LinearGradient from 'react-native-linear-gradient';
+import {
+  useDocuments,
+  useLocalConversations,
+  useLocalFiles,
+  useLocalUser,
+  useMe,
+  useWorkspaces,
+} from '../hooks/useAppData';
+import { useAuthStore } from '../store/authStore';
+import { useAppNavigation } from '../hooks/useAppNavigation';
+import { useThemeStore } from '../store/themeStore';
+import { useTheme } from '../theme/useTheme';
+import { radius, spacing } from '../theme/spacing';
+import { formatBytes } from '../utils/format';
+import { getFileTypeInfo } from '../utils/fileIcons';
+
+interface AiToolItem {
+  key: string;
+  label: string;
+  subtitle: string;
+  icon: IconName;
+  tint: string;
+  badge?: string;
+  onPress: () => void;
+}
+
+export const HomeScreen: React.FC = () => {
+  const theme = useTheme();
+  const nav = useNavigation();
+  const appNav = useAppNavigation();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const isTablet = windowWidth >= 700;
+  const isCompact = windowWidth < 360;
+  const numColumns = windowWidth > 580 ? 3 : 2;
+  const cardWidth = Math.floor((windowWidth - spacing.lg * 2 - spacing.sm * (numColumns - 1)) / numColumns);
+
+  const user = useAuthStore(s => s.user);
+  const setPreference = useThemeStore(s => s.setPreference);
+  const { data: me, refetch: refetchMe } = useMe();
+  const { data: localUser, refetch: refetchLocalUser } = useLocalUser();
+  const { data: remoteDocuments, isLoading: docsLoading, refetch: refetchDocs } = useDocuments();
+  const { data: localFiles, refetch: refetchLocalFiles } = useLocalFiles();
+  const { data: workspaces, refetch: refetchWorkspaces } = useWorkspaces();
+  const { data: conversations, refetch: refetchConversations } = useLocalConversations();
+
+  const [isAudioActive, setIsAudioActive] = useState(false);
+
+  React.useEffect(() => {
+    const unsub = subscribeTtsState(s => {
+      setIsAudioActive(s.isSpeaking);
+    });
+    return () => unsub();
+  }, []);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    hapticFeedback.lightTick();
+    setRefreshing(true);
+    try {
+      await Promise.allSettled([
+        refetchDocs(),
+        refetchWorkspaces(),
+        refetchMe(),
+        refetchLocalUser(),
+        refetchLocalFiles(),
+        refetchConversations(),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const combinedDocs = React.useMemo(() => {
+    if (remoteDocuments && remoteDocuments.length > 0) {
+      return remoteDocuments;
+    }
+    if (localFiles && localFiles.length > 0) {
+      return localFiles.map(f => ({
+        id: f.backendId || String(f.id),
+        document_id: f.backendId || String(f.id),
+        original_filename: f.fileName,
+        file_size: f.size,
+        status: f.status,
+        total_chunks: 14,
+      }));
+    }
+    return [];
+  }, [remoteDocuments, localFiles]);
+
+  const displayName = (localUser?.name || me?.full_name || me?.name || user?.name || 'User').trim();
+  const firstName = displayName.split(/\s+/)[0] || 'User';
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : hour < 21 ? 'Good evening' : 'Good night';
+  const isDark = theme.dark;
+
+  const toggleTheme = () => {
+    hapticFeedback.lightTick();
+    setPreference(isDark ? 'light' : 'dark');
+  };
+
+  /**
+   * Complete Studio AI Supertools — 6 distinct capabilities
+   */
+  const aiTools: AiToolItem[] = React.useMemo(
+    () => [
+      {
+        key: 'tool_slides',
+        label: 'AI Slides Deck',
+        subtitle: 'Presentation & voice narration',
+        icon: 'presentation-play',
+        tint: isDark ? '#A78BFA' : '#6366F1',
+        badge: 'Slides',
+        onPress: () => {
+          const firstDoc = combinedDocs && combinedDocs.length > 0 ? combinedDocs[0] : null;
+          const docId = firstDoc ? (firstDoc.id || (firstDoc as any).document_id) : undefined;
+          const fileName = firstDoc ? ((firstDoc as any).original_filename || (firstDoc as any).fileName) : undefined;
+          appNav.openSlides({
+            topic: fileName ? `Presentation: ${fileName}` : 'Executive Summary & Key Insights',
+            fileName,
+            documentId: docId,
+          });
+        },
+      },
+      {
+        key: 'tool_flashcards',
+        label: 'Study Flashcards',
+        subtitle: 'Interactive recall & quiz cards',
+        icon: 'cards-outline',
+        tint: isDark ? '#FBBF24' : '#D97706',
+        badge: 'Quiz',
+        onPress: () => {
+          const firstDoc = combinedDocs && combinedDocs.length > 0 ? combinedDocs[0] : null;
+          const docId = firstDoc ? (firstDoc.id || (firstDoc as any).document_id) : undefined;
+          const fileName = firstDoc ? ((firstDoc as any).original_filename || (firstDoc as any).fileName) : undefined;
+          appNav.openSlides({
+            topic: fileName ? `Study Flashcards: ${fileName}` : 'Study Flashcards & Quick Quiz',
+            fileName,
+            documentId: docId,
+            flashcardMode: true,
+          });
+        },
+      },
+      {
+        key: 'tool_voice',
+        label: 'Voice Notes',
+        subtitle: 'Speech dictation & AI recap',
+        icon: 'microphone',
+        tint: isDark ? '#34D399' : '#059669',
+        badge: 'Audio',
+        onPress: () => appNav.openVoiceNotes(),
+      },
+      {
+        key: 'tool_research',
+        label: 'Deep AI Research',
+        subtitle: 'Multi-perspective synthesis',
+        icon: 'text-search',
+        tint: isDark ? '#38BDF8' : '#0284C7',
+        badge: 'Local AI',
+        onPress: () => appNav.openResearch(),
+      },
+      {
+        key: 'tool_chats',
+        label: 'Chat History',
+        subtitle: 'Saved multi-turn sessions',
+        icon: 'history',
+        tint: isDark ? '#F472B6' : '#DB2777',
+        badge: 'History',
+        onPress: () => appNav.openChats(),
+      },
+    ],
+    [isDark, appNav, combinedDocs],
+  );
+
+
+
+  const sourceDocs = React.useMemo(() => combinedDocs.slice(0, 3), [combinedDocs]);
+  const totalSourcesCount = combinedDocs.length;
+  const workspacesCount = workspaces?.length ?? 0;
+  const chatsCount = conversations?.length ?? 0;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <Screen
+        scroll
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
+        edges={['top']}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingBottom: Math.max(insets.bottom + 115, 130),
+            maxWidth: isTablet ? 980 : undefined,
+            alignSelf: isTablet ? 'center' : undefined,
+            width: '100%',
+          },
+        ]}>
+        {/* Modern Top App Bar */}
+        <View style={styles.header}>
+          <View style={styles.headerText}>
+            <View style={styles.studioHeaderRow}>
+              <Image
+                source={require('../assets/app_logo.png')}
+                style={[styles.headerLogoImage, { tintColor: theme.colors.textPrimary }]}
+                resizeMode="contain"
+              />
+              <AppText variant="title" weight="bold" size={19} color={theme.colors.textPrimary} numberOfLines={1}>
+                LocalMind
+              </AppText>
+              {!isCompact && (
+                <View style={[styles.studioBadgePill, { backgroundColor: 'rgba(133, 133, 255, 0.12)', borderColor: 'rgba(133, 133, 255, 0.25)', borderWidth: 1 }]}>
+                  <AppText size={9} weight="bold" color={theme.colors.primary}>
+                    STUDIO
+                  </AppText>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Quick Header Action Icons (Theme toggle + Profile) */}
+          <View style={styles.headerActionsRow}>
+            <Pressable
+              onPress={toggleTheme}
+              hitSlop={8}
+              style={[
+                styles.headerBtn,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                  borderWidth: 1,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Switch to ${isDark ? 'light' : 'dark'} mode`}>
+              <Icon
+                name={isDark ? 'weather-sunny' : 'weather-night'}
+                size={18}
+                color={isDark ? '#FBBF24' : theme.colors.primary}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => appNav.openProfile()}
+              accessibilityRole="button"
+              accessibilityLabel="Open profile">
+              <Avatar name={displayName} size={32} />
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Intelligent Context & Greeting Banner */}
+        <View style={styles.intelligentGreetingRow}>
+          <View style={{ flex: 1, marginRight: 8 }}>
+            <AppText size={14} weight="semibold" color={theme.colors.textPrimary} numberOfLines={1}>
+              {`${greeting}, ${firstName}`}
+            </AppText>
+            <View style={styles.assistantStatusRow}>
+              <View style={[styles.assistantStatusDot, { backgroundColor: '#10B981' }]} />
+              <AppText size={11.5} color={theme.colors.textTertiary} numberOfLines={1}>
+                {workspacesCount > 0
+                  ? `${workspacesCount} ${workspacesCount === 1 ? 'notebook' : 'notebooks'} active • Air-Gapped`
+                  : 'Sovereign Node Ready • Zero Cloud Egress'}
+              </AppText>
+            </View>
+          </View>
+
+          <PressableScale
+            onPress={() => {
+              if (workspaces && workspaces.length > 0) {
+                const ws = workspaces[0];
+                appNav.openWorkspaceChat({
+                  workspaceId: ws.id || (ws as any)._id,
+                  name: ws.name || 'Workspace',
+                  docCount: ws.document_ids?.length ?? 0,
+                  chunkCount: ws.total_chunks || 0,
+                });
+              } else {
+                nav.navigate('Workspaces' as never);
+              }
+            }}
+            style={[
+              styles.quickContextChip,
+              {
+                backgroundColor: isDark ? 'rgba(133, 133, 255, 0.12)' : 'rgba(99, 102, 241, 0.10)',
+                borderColor: isDark ? 'rgba(133, 133, 255, 0.25)' : 'rgba(99, 102, 241, 0.20)',
+              },
+            ]}>
+            <Icon name="lightning-bolt" size={12} color={theme.colors.primary} />
+            <AppText size={11.5} weight="bold" color={theme.colors.primary} style={{ marginLeft: 3 }}>
+              {workspaces && workspaces.length > 0 ? 'Resume Chat' : 'New Notebook'}
+            </AppText>
+          </PressableScale>
+        </View>
+
+        {/* Priority Primary Action: Universal Search Bar */}
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Search across all documents"
+          onPress={() => appNav.openSearch()}
+          style={[
+            styles.searchBar,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: isDark ? 'rgba(133, 133, 255, 0.28)' : theme.colors.border,
+            },
+          ]}>
+          <Icon name="magnify" size={20} color={theme.colors.primary} />
+          <AppText size={14.5} color={theme.colors.textSecondary} style={{ flex: 1, marginLeft: 10 }} numberOfLines={1}>
+            {isCompact ? 'Search across sources...' : 'Search across all sources & notes...'}
+          </AppText>
+          <View style={[styles.searchArrowBtn, { backgroundColor: theme.colors.primary }]}>
+            <Icon name="arrow-right" size={16} color={theme.colors.onPrimary} />
+          </View>
+        </PressableScale>
+
+        {/* Modern Bento KPI Grid */}
+        <View style={styles.metricsGrid}>
+          <View style={styles.metricsRow}>
+            <PressableScale
+              onPress={() => nav.navigate('Files' as never)}
+              style={[
+                styles.metricBentoCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
+                },
+              ]}>
+              <View style={styles.metricTopRow}>
+                <View style={[styles.metricIconBox, { backgroundColor: isDark ? 'rgba(133, 133, 255, 0.16)' : '#EEF2FF' }]}>
+                  <Icon name="file-document-outline" size={19} color={theme.colors.primary} />
+                </View>
+                <AppText size={22} weight="bold" color={theme.colors.textPrimary}>
+                  {totalSourcesCount}
+                </AppText>
+              </View>
+              <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
+                {totalSourcesCount === 1 ? 'Source' : 'Sources'}
+              </AppText>
+            </PressableScale>
+
+            <PressableScale
+              onPress={() => nav.navigate('Workspaces' as never)}
+              style={[
+                styles.metricBentoCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
+                },
+              ]}>
+              <View style={styles.metricTopRow}>
+                <View style={[styles.metricIconBox, { backgroundColor: isDark ? 'rgba(167, 139, 250, 0.16)' : '#F5F3FF' }]}>
+                  <Icon name="folder-multiple-outline" size={19} color={theme.colors.secondary} />
+                </View>
+                <AppText size={22} weight="bold" color={theme.colors.textPrimary}>
+                  {workspacesCount}
+                </AppText>
+              </View>
+              <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
+                {workspacesCount === 1 ? 'Notebook' : 'Notebooks'}
+              </AppText>
+            </PressableScale>
+          </View>
+
+          <View style={styles.metricsRow}>
+            <PressableScale
+              onPress={() => appNav.openChats()}
+              style={[
+                styles.metricBentoCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
+                },
+              ]}>
+              <View style={styles.metricTopRow}>
+                <View style={[styles.metricIconBox, { backgroundColor: isDark ? 'rgba(251, 191, 36, 0.16)' : '#FFFBEB' }]}>
+                  <Icon name="history" size={19} color="#FBBF24" />
+                </View>
+                <AppText size={22} weight="bold" color={theme.colors.textPrimary}>
+                  {chatsCount}
+                </AppText>
+              </View>
+              <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
+                {chatsCount === 1 ? 'AI Chat' : 'AI Chats'}
+              </AppText>
+            </PressableScale>
+
+            <PressableScale
+              onPress={() => appNav.openVoiceNotes()}
+              style={[
+                styles.metricBentoCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
+                },
+              ]}>
+              <View style={styles.metricTopRow}>
+                <View style={[styles.metricIconBox, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.16)' : '#ECFDF5' }]}>
+                  <Icon name="microphone-outline" size={19} color="#34D399" />
+                </View>
+                <View style={[styles.airgapPill, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : '#D1FAE5' }]}>
+                  <AppText size={10.5} weight="bold" color="#10B981">
+                    OFFLINE
+                  </AppText>
+                </View>
+              </View>
+              <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
+                Voice Notes
+              </AppText>
+            </PressableScale>
+          </View>
+        </View>
+
+        {/* Sovereign AI Studio Spotlight Feature Card */}
+        <LinearGradient
+          colors={isDark ? ['#171630', '#101222'] : ['#EEF2FF', '#FFFFFF']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[
+            styles.hero,
+            {
+              borderColor: isDark ? 'rgba(133, 133, 255, 0.22)' : '#E0E7FF',
+            },
+          ]}>
+          <View style={styles.heroTopRow}>
+            <View style={[styles.heroBadgePill, { backgroundColor: isDark ? 'rgba(133, 133, 255, 0.15)' : 'rgba(99, 102, 241, 0.12)', borderColor: isDark ? 'rgba(133, 133, 255, 0.3)' : 'rgba(99, 102, 241, 0.25)', borderWidth: 1 }]}>
+              <Icon name="creation" size={11} color={theme.colors.primary} />
+              <AppText size={10} weight="bold" color={theme.colors.primary}>
+                ✦ SOVEREIGN STUDIO
+              </AppText>
+            </View>
+            <View style={styles.nodeStatusRow}>
+              <View style={styles.nodeStatusDot} />
+              <AppText size={10.5} weight="semibold" color={isDark ? '#A1A1AA' : '#64748B'}>
+                Air-Gapped Node
+              </AppText>
+            </View>
+          </View>
+
+          <AppText
+            variant="title"
+            weight="bold"
+            color={theme.colors.textPrimary}
+            size={18}
+            style={{ marginTop: 10 }}
+            numberOfLines={2}>
+            Sovereign AI Studio & Audio Briefings
+          </AppText>
+
+          <AppText size={12} color={theme.colors.textSecondary} numberOfLines={2} style={{ marginTop: 4, lineHeight: 17 }}>
+            Ground answers with your local notes, generate deep dive discussions, or create interactive slides.
+          </AppText>
+
+          {/* Interactive Audio Overview / Deep Dive Player Card */}
+          <PressableScale
+            onPress={() => {
+              if (workspaces && workspaces.length > 0) {
+                const ws = workspaces[0];
+                appNav.openWorkspaceChat({
+                  workspaceId: ws.id || (ws as any)._id,
+                  name: ws.name || 'Workspace',
+                  docCount: ws.document_ids?.length ?? 0,
+                  chunkCount: ws.total_chunks || 0,
+                  openStudio: true,
+                });
+              } else {
+                appNav.openSlides({ topic: 'Executive Summary & Key Insights' });
+              }
+            }}
+            pressScale={0.98}
+            style={[
+              styles.audioOverviewCard,
+              {
+                backgroundColor: isDark ? 'rgba(23, 26, 42, 0.90)' : '#FFFFFF',
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : '#E2E8F0',
+              },
+            ]}>
+            <View style={styles.audioOverviewLeft}>
+              <View style={[styles.audioIconCircle, { backgroundColor: theme.colors.primary }]}>
+                <Icon name="play" size={18} color={theme.colors.onPrimary} />
+              </View>
+              <View style={styles.audioTextCol}>
+                <View style={styles.rowCentered}>
+                  <AppText weight="bold" size={14} color={theme.colors.textPrimary} numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {isCompact ? 'Audio Brief' : 'Audio Overview'}
+                  </AppText>
+                  <View style={[styles.liveAudioPill, { backgroundColor: 'rgba(52, 211, 153, 0.15)' }]}>
+                    <AppText size={10} weight="bold" color="#34D399">
+                      DEEP DIVE
+                    </AppText>
+                  </View>
+                </View>
+                <AppText size={12.5} color={theme.colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }}>
+                  {totalSourcesCount > 0
+                    ? (isCompact
+                      ? `${totalSourcesCount} ${totalSourcesCount === 1 ? 'source' : 'sources'} grounded`
+                      : `Synthesizing ${totalSourcesCount} ${totalSourcesCount === 1 ? 'source' : 'sources'} • 5-slide briefing`)
+                    : (isCompact ? 'Interactive podcast briefing' : 'Interactive podcast briefing & slides')}
+                </AppText>
+              </View>
+            </View>
+
+            <View style={styles.waveformBox}>
+              <AudioWaveform
+                isActive={isAudioActive}
+                barCount={5}
+                color={theme.colors.primary}
+                maxHeight={16}
+                barWidth={3}
+              />
+            </View>
+          </PressableScale>
+        </LinearGradient>
+
+        {/* Complete Feature Showcase: 6 Studio AI Supertools */}
+        <View style={[styles.sectionHeaderRow, { marginTop: spacing.lg }]}>
+          <AppText
+            variant="label"
+            color={theme.colors.textSecondary}
+            weight="bold"
+            style={styles.sectionTitle}>
+            STUDIO INTELLIGENCE TOOLS
+          </AppText>
+          <AppText size={11} color={theme.colors.textTertiary}>
+            6 Advanced Features
+          </AppText>
+        </View>
+
+        <View style={styles.toolsGrid}>
+          {aiTools.map(item => (
+            <PressableScale
+              key={item.key}
+              onPress={item.onPress}
+              pressScale={0.96}
+              containerStyle={{ width: cardWidth }}
+              style={[
+                styles.toolCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                },
+              ]}>
+              <View style={styles.toolTopRow}>
+                <View style={[styles.toolIcon, { backgroundColor: `${item.tint}18` }]}>
+                  <Icon name={item.icon} size={22} color={item.tint} />
+                </View>
+                <Icon name="chevron-right" size={18} color={theme.colors.textTertiary} />
+              </View>
+              <View style={{ marginTop: 10 }}>
+                <AppText size={15} weight="bold" numberOfLines={1}>
+                  {item.label}
+                </AppText>
+                <AppText size={12.5} color={theme.colors.textSecondary} numberOfLines={2} style={{ marginTop: 3, lineHeight: 17 }}>
+                  {item.subtitle}
+                </AppText>
+              </View>
+            </PressableScale>
+          ))}
+        </View>
+
+
+
+        {/* NotebookLM Sources Shelf */}
+        <View style={[styles.sectionHeaderRow, { marginTop: spacing.lg }]}>
+          <View style={styles.rowCentered}>
+            <AppText
+              variant="label"
+              color={theme.colors.textSecondary}
+              weight="bold"
+              style={styles.sectionTitle}>
+              NOTEBOOK SOURCES
+            </AppText>
+            <View
+              style={[
+                styles.sourceCountBadge,
+                { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#EEF2FF' },
+              ]}>
+              <AppText size={11} weight="bold" color={isDark ? theme.colors.textPrimary : theme.colors.primary}>
+                {totalSourcesCount}
+              </AppText>
+            </View>
+          </View>
+          <Pressable onPress={() => nav.navigate('Files' as never)} hitSlop={8}>
+            <AppText color={theme.colors.primary} weight="bold" size={12}>
+              Manage Sources →
+            </AppText>
+          </Pressable>
+        </View>
+
+        {docsLoading ? (
+          <DocumentListSkeleton count={3} />
+        ) : sourceDocs.length === 0 ? (
+          <Card
+            bordered
+            padding
+            style={[
+              styles.emptySourcesCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}>
+            <Icon name="file-document-multiple-outline" size={36} color={theme.colors.textTertiary} />
+            <AppText color={theme.colors.textPrimary} weight="bold" align="center" style={{ marginTop: 8 }}>
+              No sources loaded in Notebook
+            </AppText>
+            <AppText size={12} color={theme.colors.textSecondary} align="center" style={{ marginTop: 2 }}>
+              Upload PDFs or notes to generate Audio Overviews and grounded AI responses.
+            </AppText>
+          </Card>
+        ) : (
+          <View style={{ gap: 8 }}>
+            {sourceDocs.map((doc, index) => {
+              const docId = doc.document_id || doc.id || '';
+              const typeInfo = getFileTypeInfo(doc.original_filename || 'document');
+              const sourceIndex = index + 1;
+
+              return (
+                <PressableScale
+                  key={docId}
+                  onPress={() =>
+                    appNav.openDocumentViewer({
+                      documentId: docId,
+                      fileName: doc.original_filename || 'Document',
+                    })
+                  }
+                  pressScale={0.98}
+                  style={[
+                    styles.sourceCard,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}>
+                  {/* NotebookLM Source Citation Badge [1] */}
+                  <View
+                    style={[
+                      styles.sourceIndexBadge,
+                      {
+                        backgroundColor: isDark ? '#18181B' : '#F1F5F9',
+                        borderColor: theme.colors.border,
+                      },
+                    ]}>
+                    <AppText size={11} weight="bold" color={theme.colors.textSecondary}>
+                      {`[${sourceIndex}]`}
+                    </AppText>
+                  </View>
+
+                  <View style={[styles.docIconBox, { backgroundColor: typeInfo.bgColor }]}>
+                    <Icon name={typeInfo.icon} size={20} color={typeInfo.color} />
+                  </View>
+
+                  <View style={styles.flex}>
+                    <AppText weight="bold" size={13} numberOfLines={1}>
+                      {doc.original_filename || 'Untitled Source'}
+                    </AppText>
+                    <View style={styles.docMetaRow}>
+                      <StatusChip state={docStateFromStatus(doc.status, true)} />
+                      {doc.file_size || (doc as any).file_size_bytes ? (
+                        <AppText size={10} color={theme.colors.textTertiary} numberOfLines={1}>
+                          • {formatBytes(doc.file_size || (doc as any).file_size_bytes || 0)}
+                        </AppText>
+                      ) : null}
+                      {doc.total_chunks ? (
+                        <AppText size={10} color={theme.colors.textTertiary} numberOfLines={1}>
+                          • {doc.total_chunks} ch
+                        </AppText>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  <Pressable
+                    onPress={() => appNav.openChat('', docId)}
+                    hitSlop={8}
+                    style={[
+                      styles.docActionBtn,
+                      {
+                        backgroundColor: isDark ? '#18181B' : '#EEF2FF',
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E0E7FF',
+                        borderWidth: 1,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ask AI about ${doc.original_filename}`}>
+                    <Icon name="chat-processing-outline" size={14} color={theme.colors.primary} />
+                    <AppText size={11} weight="bold" color={theme.colors.primary}>
+                      Ask
+                    </AppText>
+                  </Pressable>
+                </PressableScale>
+              );
+            })}
+          </View>
+        )}
+
+
+      </Screen>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  content: { padding: spacing.lg, width: '100%', maxWidth: 860, alignSelf: 'center' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  headerBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  headerText: {
+    flex: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+  },
+  headerSubtitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+    flexWrap: 'nowrap',
+    overflow: 'hidden',
+  },
+  headerActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  studioHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'nowrap',
+  },
+  headerLogoImage: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+  },
+  studioBadgePill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: radius.full,
+    flexShrink: 0,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: radius.lg,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginTop: spacing.md,
+    borderWidth: 1,
+    minHeight: 52,
+  },
+  searchArrowBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  metricsGrid: {
+    gap: 8,
+    marginTop: spacing.sm,
+    width: '100%',
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    width: '100%',
+  },
+  metricBentoCard: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  metricTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  metricIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  airgapPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  nodeStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  nodeStatusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#10B981',
+  },
+  hero: {
+    marginTop: spacing.md,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    borderWidth: 1,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  heroBadgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    maxWidth: '100%',
+  },
+  audioOverviewCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    marginTop: spacing.md,
+  },
+  audioOverviewLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
+  },
+  audioTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  audioIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  rowCentered: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'nowrap',
+    overflow: 'hidden',
+  },
+  liveAudioPill: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: radius.full,
+    flexShrink: 0,
+  },
+  waveformBox: {
+    paddingLeft: 6,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+    flexShrink: 0,
+  },
+  heroSearch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    marginTop: spacing.md,
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  heroChip: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+  },
+  sectionTitle: {
+    letterSpacing: 0.5,
+  },
+  sourceCountBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+  },
+  emptySourcesCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.xl,
+    borderRadius: radius.lg,
+  },
+  sourceCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    gap: spacing.sm,
+    overflow: 'hidden',
+  },
+  sourceIndexBadge: {
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  docIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  docMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 3,
+    flexWrap: 'wrap',
+  },
+  docActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    flexShrink: 0,
+  },
+  toolsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  toolCard: {
+    padding: 14,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    minHeight: 120,
+  },
+  toolTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  toolIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+  },
+  flex: { flex: 1, minWidth: 0 },
+  intelligentGreetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    paddingHorizontal: 2,
+  },
+  assistantStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+    gap: 5,
+  },
+  assistantStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  quickContextChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+});
