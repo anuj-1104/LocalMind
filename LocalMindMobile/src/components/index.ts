@@ -24,4 +24,9 @@ export * from './SwitchRow';
 export * from './AudioWaveform';
 export * from './AudioOrbVisualizer';
 export * from './ChatBubble';
-
+export * from './ActionSheet';
+export * from './StatusChip';
+export * from './ConfirmDialog';
+export * from './SearchBar';
+export * from './Badge';
+export * from './AudioChatModal';
