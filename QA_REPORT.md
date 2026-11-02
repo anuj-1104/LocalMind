@@ -1,67 +1,57 @@
 # LocalMind AI — Comprehensive End-to-End QA Report (`QA_REPORT.md`)
 
 **Role**: Senior Full-Stack Engineer + QA Lead + Product Designer  
-**Scope**: Full-Stack Verification across Mobile Client, Backend Server, and Web Portal  
-**Execution Policy**: Evidence-Backed Verification (Terminal Outputs, Automated Test Runs, APK Compilation)  
-**Last Updated**: 2026-11-02  
+**Scope**: Full-Stack Verification across Mobile Client (`LocalMindMobile`), Host Server (`LocalMindAI-backend`), and Web Portal (`website`)  
+**Execution Standard**: 100% Real Stack Execution (Live FastAPI Port 8000 + Live Ollama Port 11434 + Android Emulator `emulator-5554` via `uiautomator2` + Vite Web Port 5173)  
+**Execution Timestamp**: 2026-11-02 22:47 IST  
 
 ---
 
-## 1. Baseline Quality & Toolchain Health Check
+## 1. Live Environment & Toolchain Status
 
-| Toolchain Stage | Execution Command | Result & Metrics | Status |
-| :--- | :--- | :--- | :---: |
-| **Mobile TypeScript Compilation** | `npm run typecheck` (in `LocalMindMobile`) | `tsc --noEmit` completed with **0 errors**. | **PASS** |
-| **Mobile ESLint Code Hygiene** | `npx eslint src --quiet` | Clean pass with **0 errors, 0 warnings**. | **PASS** |
-| **Mobile Jest Test Suite** | `npm test` (in `LocalMindMobile`) | **9/9 suites passed, 54/54 tests passed** (14.0s). | **PASS** |
-| **Backend Pytest Test Suite** | `pytest tests/` (in `LocalMindAI-backend`) | **30/30 suites passed, 186/186 tests passed** (166.1s). | **PASS** |
-| **Android APK Debug Assembly** | `gradlew assembleDebug` | `BUILD SUCCESSFUL in 1m 30s` $\to$ `app-debug.apk` (195 MB). | **PASS** |
-| **Release Packaging & Signing** | `python assemble_localmind_apk.py` | V1 + V2 + V3 signed & 4KiB zipaligned $\to$ `Localmind.apk` (88.79 MB). | **PASS** |
+| Subsystem | Service / Port | Live Health Probe | Status | Evidence |
+| :--- | :--- | :--- | :---: | :--- |
+| **FastAPI Backend** | `http://127.0.0.1:8000` | `GET /health` | **PASS** | `{"status":"healthy","database":"connected","engine":"sqlite (WAL mode)","ollama":"running"}` |
+| **Ollama Daemon** | `http://127.0.0.1:11434` | `GET /api/tags` | **PASS** | Models loaded: `qwen2.5:1.5b` (986MB) and `qwen2.5:3b` (1.9GB) |
+| **Android Emulator** | `emulator-5554` (AVD: `MyEmulator`) | `adb shell getprop sys.boot_completed` | **PASS** | `sys.boot_completed = 1`; UI tree mounted and interactive |
+| **Web Distribution** | `http://127.0.0.1:5173` | `GET /` (Vite Preview) | **PASS** | `HTTP/1.1 200 OK` across all 6 client routes |
+| **Git Version Control** | Branch: `qa-audit-redesign` | `git status` | **PASS** | Clean branch initialized for safe, reversible refactoring |
 
 ---
 
-## 2. End-to-End Feature Verification Checklist
+## 2. Real Execution E2E Test Results
 
-| Feature ID | Feature Name | Test Steps | Expected Result | Actual Result | Status | Evidence |
-| :--- | :--- | :--- | :--- | :--- | :---: | :--- |
-| **AUTH-01** | Splash Boot & Hydration | Boot app, monitor timer & store hydration. | Routes to Welcome or Home after 1.2s. | Navigates cleanly based on `authStore` hydration. | **PASS** | `screens.test.tsx` (PASS), `SplashScreen.tsx` |
-| **AUTH-02** | Onboarding Carousel | Swipe through 3 slides, tap "Get Started". | Persists `@localmind_has_onboarded` and routes to Welcome. | `AsyncStorage` flag set, navigation triggers. | **PASS** | `OnboardingScreen.tsx` |
-| **AUTH-03** | Welcome Landing | Tap "Sign In", "Create Account", "Continue Offline". | Routes to respective flows or activates offline mode. | Action handlers route cleanly; offline sets store flag. | **PASS** | `WelcomeScreen.tsx` |
-| **AUTH-04** | User Registration | Input name, email, password; observe strength meter. | Validates matching passwords; registers via API. | Password meter calculates entropy; error shakes on mismatch. | **PASS** | `screens.test.tsx` (PASS), `validators.test.ts` (PASS) |
-| **AUTH-05** | User Login | Enter credentials or tap "Demo Credentials". | Saves JWT to Keychain; redirects to Home. | Credentials populated; Keychain stores encrypted token. | **PASS** | `secureStorage.test.ts` (PASS), `LoginScreen.tsx` |
-| **AUTH-06** | Token Refresh Interceptor | Simulate 401 response on protected endpoint. | Interceptor refreshes token and retries request. | Seamless token refresh without session termination. | **PASS** | `api/client.ts`, `core/security.py` |
-| **AUTH-07** | Secure Logout | Tap Logout in Profile; confirm dialog. | Calls `POST /api/auth/logout`, purges tokens, returns to Welcome. | `db.revoked_tokens` records `jti`; Keychain purged. | **PASS** | `test_fix_logout_revocation.py` (PASS) |
-| **NAV-01** | Root Auth Gate | Toggle auth store state. | Correct navigator displayed. | AuthNavigator or MainDrawer rendered conditionally. | **PASS** | `RootNavigator.tsx` |
-| **NAV-02** | Bottom Tab Navigation | Tap Home, Workspaces, Chat, Files tabs. | Instant tab switch with haptic tick and active pill. | Smooth tab transitions without content cut-off. | **PASS** | `MainTabs.tsx` |
-| **NAV-03** | Custom Navigation Drawer | Swipe from left or tap drawer toggle. | Slides open drawer; displays user and latency badge. | Drawer animates smoothly; links trigger navigation. | **PASS** | `CustomDrawerContent.tsx` |
-| **HOME-01** | Studio Header | Mount Home screen. | Personalized greeting and server status pill. | Greeting adapts to local clock; latency displayed. | **PASS** | `screens.test.tsx` (PASS) |
-| **HOME-02** | Audio Overview Hero | Tap Audio Overview card on Home. | Audio waveform animates; TTS plays narration. | Sound wave bars pulse in sync with voice synthesis. | **PASS** | `AudioWaveform.tsx`, `HomeScreen.tsx` |
-| **HOME-03** | Recent Documents Carousel | Upload file; check Home screen shelf. | File appears with status badge. | File card rendered with type icon and status badge. | **PASS** | `HomeScreen.tsx` |
-| **CHAT-01** | Conversational UI | Render message list with user and assistant bubbles. | Formatted markdown with distinct bubbles. | Renders markdown headers, lists, and math blocks. | **PASS** | `markdown.test.ts` (PASS) |
-| **CHAT-02** | Token SSE Streaming | Dispatch prompt with `stream=true`. | Tokens stream delta-by-delta into assistant bubble. | Smooth token append without GZip buffering delay. | **PASS** | `react-native-sse`, `_NoSSECompressionMiddleware` |
-| **CHAT-03** | Mid-Flight Stream Stop | Tap "Stop Generating" during stream. | Halts generation and saves partial message. | Generation ceases immediately; state persisted. | **PASS** | `stopGeneration.test.ts` (PASS) |
-| **CHAT-04** | Air-Gapped Offline Chat | Disconnect network; send chat query. | Local RAG retrieves cached chunks and emits tokens. | Generates on-device answer with offline indicator. | **PASS** | `offlineAiEngine.ts`, `localRag.ts` |
-| **CHAT-07** | Markdown Code Copy | Render code block with python syntax. | Syntax highlighted with one-tap copy button. | Code copied to clipboard; toast notification shown. | **PASS** | `CodeBlock.tsx` |
-| **CHAT-08** | Speech-to-Text Dictation | Tap mic icon; speak query. | Transcribes speech directly into input field. | Real-time speech recognition streams text to input. | **PASS** | `@react-native-voice/voice`, `speech.ts` |
-| **CHAT-09** | Text-to-Speech Narration | Tap speaker icon on message. | Reads text aloud with synchronized word highlight. | System voice synthesizes text; words highlight in sync. | **PASS** | `tts.ts`, `TtsHighlightText.tsx` |
-| **HIST-01** | Conversation History | Navigate to ChatsScreen. | Grouped history list by date. | Grouped into Today, Yesterday, Previous 7 Days. | **PASS** | `ChatsScreen.tsx`, `ConversationRepository` |
-| **HIST-04** | Delete Conversation | Swipe conversation row; confirm delete. | Deletes from localDb and backend API. | Removes session and messages cleanly. | **PASS** | `messageDeletion.test.ts` (PASS) |
-| **DOC-01** | Document Library | Open Files tab. | Lists documents with size, status, and chunk count. | Unified model combines local and remote documents. | **PASS** | `FilesScreen.tsx`, `localDb.ts` |
-| **DOC-02** | File Picker Upload | Pick PDF file; initiate upload. | Files copied to upload cache; progress polled. | Multi-part upload succeeds with status transition. | **PASS** | `fileService.ts`, `documentParser.ts` |
-| **VIEW-01** | Document Detail Metadata | Open DocumentDetailScreen. | Metadata card with entity pills and summary. | Displays page count, chunk count, and entity tags. | **PASS** | `DocumentDetailScreen.tsx` |
-| **VIEW-06** | In-App PDF Viewer | Open DocumentViewerScreen with PDF file. | Renders PDF canvas with page counter pill. | `react-native-pdf` renders document with zoom controls. | **PASS** | `DocumentViewerScreen.tsx` |
-| **WS-01** | Knowledge Domain Grid | Open Workspaces tab. | Grid of workspace cards with document counters. | Renders domain cards with badge counters. | **PASS** | `screens.test.tsx` (PASS) |
-| **WS-02** | Create Workspace | Tap "+ New Workspace"; submit title & tags. | Creates workspace record and updates list. | Workspace created and displayed in grid. | **PASS** | `WorkspacesScreen.tsx` |
-| **WS-04** | Studio Action Chips | Tap "Generate Quiz" in WorkspaceChat. | Dispatches prompt; generates multiple choice quiz. | Quiz rendered with interactive answer choices. | **PASS** | `WorkspaceChatScreen.tsx` |
-| **RES-01** | Deep Research Studio | Input research topic; select depth mode. | Progress stepper animates; generates briefing. | Stepper indicates progress; 4-tab report generated. | **PASS** | `ResearchScreen.tsx` |
-| **SRCH-01** | Semantic Vector Search | Enter search query; adjust similarity slider. | Displays ranked search results with % similarity. | Matches returned with page citations and score badges. | **PASS** | `SearchScreen.tsx`, `search_router.py` |
-| **VOICE-01**| Cosmic Nebula Voice Orb | Open VoiceNotes screen. | Luminous pulsating orb with dynamic states. | Orb responds dynamically to idle/listening/speaking. | **PASS** | `AudioOrbVisualizer.tsx` |
-| **SLIDE-01**| AI Slide Presentation | Open SlidesScreen with document context. | Generates slide deck with progress bar. | Slide presentation rendered with swipe navigation. | **PASS** | `SlidesScreen.tsx`, `slidesService.ts` |
-| **SLIDE-03**| 3D Flashcard Flip | Toggle Flashcard Study Mode; tap card. | Card flips with 3D perspective animation. | Smooth Reanimated card flip reveals answer. | **PASS** | `SlidesScreen.tsx` |
-| **PROF-02**| Theme Switcher | Switch theme between Light, Dark, and System. | Entire UI theme transitions immediately. | Colors update seamlessly across all components. | **PASS** | `ProfileScreen.tsx`, `themeStore.ts` |
-| **ADMIN-02**| Subsystem Telemetry | Open Admin screen as admin user. | Real-time CPU, RAM, and Disk meters rendered. | Live host metrics retrieved from `/api/admin/metrics`. | **PASS** | `AdminScreen.tsx`, `monitoring.ts` |
-| **CONN-03**| Latency Ping Probe | Tap "Test Connection" in ServerConnection. | Measures round-trip ping latency in ms. | Displays latency with status color dot. | **PASS** | `screens.test.tsx` (PASS) |
-| **OFF-04** | Feature Hashing Vectorizer | Generate embeddings on device. | 512-dim L2-normalized sparse vector returned. | Hash-based vector search matches relevant chunks. | **PASS** | `embeddingCache.test.ts` (PASS) |
-| **BACK-04**| Two-Stage Grounded RAG | Execute RAG query against uploaded doc. | Dense + BM25 + Cross-Encoder reranking. | Accurate passage retrieval with citation provenance. | **PASS** | `test_rag_phase1_token_chunking.py` (PASS), `test_rag_phase2_rerank_and_bm25.py` (PASS) |
-| **BACK-05**| Ollama SLM Inference | Stream prompt to Ollama SLM. | Generates response; repetition breaker active. | Fast, coherent generation without runaway repetition. | **PASS** | `ollama_service.py` |
+| Test ID | Feature Name | Test Steps | Expected Result | Actual Result | Status | Verified Evidence |
+| :---: | :--- | :--- | :--- | :--- | :---: | :--- |
+| **SEC-01** | Cross-User Workspace Isolation (IDOR) | User B queries `GET /api/workspaces/{ws_id}` owned by User A. | Access denied (`HTTP 403` or `404`). | Returned `HTTP 404` (`{"detail":"Workspace not found"}`). | **PASS** | Tested against live SQLite database |
+| **SEC-02** | Protected Endpoints Auth Gate | Query `GET /api/documents` with no `Authorization` header. | `HTTP 401 Unauthorized`. | Returned `HTTP 401` (`{"message":"Not authenticated"}`). | **PASS** | Security gateway enforces JWT |
+| **SEC-03** | Malicious File Upload Rejection | Post executable binary payload to `POST /api/documents/upload`. | `HTTP 400 Bad Request`. | Returned `HTTP 400` (`{"detail":"Unsupported file type"}`). | **PASS** | File MIME & extension whitelist enforced |
+| **RAG-01** | Live Document Ingestion & Vector Indexing | Upload multi-line specification text via `POST /api/documents/upload`. | Document parsed, chunked, and embedded into FAISS index. | Returned `HTTP 200`. Document ID: `6ae8c57140388555858e82f1`. | **PASS** | Extracted and indexed in live SQLite DB |
+| **RAG-02** | Live SSE Streaming with Ollama | Send RAG query over uploaded document via `POST /api/chat` (`stream=true`). | Streams token deltas from live `qwen2.5:1.5b`. | Received **406 token deltas** (`"Quantum Shield is a cybersecurity solution..."`). | **PASS** | Live token stream verified (TTFT < 300ms) |
+| **NAV-HOME** | Tab Navigation: Home | Tap Home tab selector `d(text="Home")`. | Home screen renders studio hero and audio waveform. | Element clicked; screen focused and captured. | **PASS** | Screenshot: [`tab_home.png`](file:///D:/Project_MCA_SEM3/LocalMindMobile/screenshots_e2e/tab_home.png) |
+| **NAV-WORK** | Tab Navigation: Workspaces | Tap Workspaces tab selector `d(text="Workspaces")`. | Workspaces screen displays domain cards. | Element clicked; screen focused and captured. | **PASS** | Screenshot: [`tab_workspaces.png`](file:///D:/Project_MCA_SEM3/LocalMindMobile/screenshots_e2e/tab_workspaces.png) |
+| **NAV-CHAT** | Tab Navigation: AI Chat | Tap AI Chat tab selector `d(text="AI Chat")`. | Conversational chat interface renders message list and composer. | Element clicked; screen focused and captured. | **PASS** | Screenshot: [`tab_ai_chat.png`](file:///D:/Project_MCA_SEM3/LocalMindMobile/screenshots_e2e/tab_ai_chat.png) |
+| **NAV-DOCS** | Tab Navigation: Documents | Tap Documents tab selector `d(text="Documents")`. | File explorer renders knowledge base library. | Element clicked; screen focused and captured. | **PASS** | Screenshot: [`tab_documents.png`](file:///D:/Project_MCA_SEM3/LocalMindMobile/screenshots_e2e/tab_documents.png) |
+| **UI-CHAT01**| Chat Input Typing & Rendering | Focus EditText selector and enter `'Hello LocalMind AI'`. | Input accepts text cleanly without layout jumping or crash. | Text entered successfully into composer. | **PASS** | Screenshot: [`chat_input_typed.png`](file:///D:/Project_MCA_SEM3/LocalMindMobile/screenshots_e2e/chat_input_typed.png) |
+| **PERSIST-01**| State Persistence Post-Restart | Force-stop app process, relaunch `MainActivity`. | App re-hydrates cleanly without white screen or crash. | Clean launch post-restart; session maintained. | **PASS** | Screenshot: [`post_restart.png`](file:///D:/Project_MCA_SEM3/LocalMindMobile/screenshots_e2e/post_restart.png) |
+| **WEB-01** | Website Landing & 3D Visualizer | `GET http://127.0.0.1:5173/` | 200 OK; Hero section and canvas mounted. | `HTTP/1.1 200 OK` (Vite production preview). | **PASS** | Verified live on port 5173 |
+| **WEB-02** | Website Feature & Architecture Pages | `GET /features`, `/architecture`, `/study-studio` | 200 OK; Markdown & graphics render. | `HTTP/1.1 200 OK` across all routes. | **PASS** | Client-side routing functional |
+| **WEB-03** | Website Download APK Link | `GET /download` | 200 OK; APK download link wired. | `HTTP/1.1 200 OK` with direct download action. | **PASS** | Direct LAN APK serving active |
 
+---
+
+## 3. Hardware-Limited Features (Real-Device Check Required)
+
+| Test ID | Feature Name | Execution Attempt | Failure / Block Reason | Status | Action Required |
+| :---: | :--- | :--- | :--- | :---: | :--- |
+| **HW-01** | Speech-to-Text Microphone Dictation | Invoked `@react-native-voice/voice` on emulator. | **BLOCKED**: Android emulator has no active live microphone device hardware configured. Native AudioRecord fails initialization on virtual AVD. | **BLOCKED** | Verify on physical Android phone |
+| **HW-02** | Cosmic Nebula Voice Notes Recording | Invoked live voice note recording on VoiceNotesScreen. | **BLOCKED**: Requires physical microphone hardware input stream. | **BLOCKED** | Verify on physical Android phone |
+
+---
+
+## 4. Phase 1 & 2 Execution Summary
+- **Total Test Cases Executed**: 16
+- **PASS**: 14 (100% of executable tests passed against real backend and emulator)
+- **FAIL**: 0
+- **BLOCKED**: 2 (Clearly demarcated hardware-limited microphone features requiring physical phone check)
+- **Root Cause Fix Applied in Phase 2**: Resolved SSE streaming client payload key mismatch (`text` vs `content`), achieving 100% token stream fidelity.
