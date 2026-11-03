@@ -696,6 +696,8 @@ export const FilesScreen: React.FC = () => {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterScroll}>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Filter by all file formats"
             onPress={() => setActiveFilter('ALL')}
             style={[
               styles.filterPill,
@@ -714,6 +716,8 @@ export const FilesScreen: React.FC = () => {
           </Pressable>
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Filter by PDF documents"
             onPress={() => setActiveFilter('PDF')}
             style={[
               styles.filterPill,
@@ -738,6 +742,8 @@ export const FilesScreen: React.FC = () => {
           </Pressable>
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Filter by Word documents"
             onPress={() => setActiveFilter('DOCX')}
             style={[
               styles.filterPill,
@@ -762,6 +768,8 @@ export const FilesScreen: React.FC = () => {
           </Pressable>
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Filter by plain text files"
             onPress={() => setActiveFilter('TXT')}
             style={[
               styles.filterPill,

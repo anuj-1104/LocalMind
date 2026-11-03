@@ -367,11 +367,11 @@ export const DocumentDetailScreen: React.FC = () => {
           }}
           style={({pressed}) => [
             styles.actionBtn,
-            {backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7', borderColor: '#F59E0B44', borderWidth: 1},
+            {backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7', borderColor: theme.colors.outlineVariant, borderWidth: 1},
             pressed && {opacity: 0.8},
           ]}>
           <Icon name="cards-outline" size={20} color="#F59E0B" />
-          <AppText size={13} weight="bold" color="#F59E0B" style={{marginTop: 6}}>
+          <AppText size={13} weight="bold" color={isDark ? '#FBBF24' : '#78350F'} style={{marginTop: 6}}>
             🗂️ Study Flashcards
           </AppText>
         </Pressable>
@@ -476,7 +476,7 @@ export const DocumentDetailScreen: React.FC = () => {
           bordered
           style={[
             styles.summaryCard,
-            {backgroundColor: isDark ? '#151C2C' : '#F0F9FF', borderColor: isDark ? '#1E3A8A' : '#BAE6FD'},
+            {backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.outlineVariant},
           ]}>
           <View style={styles.summaryHeader}>
             <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>

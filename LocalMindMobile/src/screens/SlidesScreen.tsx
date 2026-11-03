@@ -229,7 +229,7 @@ export const SlidesScreen: React.FC = () => {
     <Screen contentContainerStyle={styles.container}>
       {/* Top Header Controls */}
       <View style={styles.topBar}>
-        <Pressable onPress={() => nav.goBack()} hitSlop={8} style={styles.iconButton}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => nav.goBack()} hitSlop={8} style={styles.iconButton}>
           <Icon name="arrow-left" size={22} color={colors.textPrimary} />
         </Pressable>
 
@@ -245,6 +245,8 @@ export const SlidesScreen: React.FC = () => {
         <View style={styles.headerActions}>
           {/* Read Aloud Button */}
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Read slide presentation aloud"
             onPress={handleToggleSpeak}
             style={[
               styles.actionPill,
@@ -266,12 +268,12 @@ export const SlidesScreen: React.FC = () => {
           </Pressable>
 
           {/* Share Deck Outline */}
-          <Pressable onPress={handleShare} style={styles.iconButton} hitSlop={8}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Share slide presentation" onPress={handleShare} style={styles.iconButton} hitSlop={8}>
             <Icon name="share-variant" size={20} color={colors.textSecondary} />
           </Pressable>
 
           {/* New Deck Plus Button */}
-          <Pressable onPress={() => setShowNewDeckModal(true)} style={styles.iconButton} hitSlop={8}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Generate new slide deck" onPress={() => setShowNewDeckModal(true)} style={styles.iconButton} hitSlop={8}>
             <Icon name="plus" size={22} color={colors.primary} />
           </Pressable>
         </View>

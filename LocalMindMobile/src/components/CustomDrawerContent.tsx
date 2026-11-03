@@ -209,6 +209,9 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
   const renderDrawerRow = (item: DrawerItemConfig) => (
     <Pressable
       key={item.id}
+      accessibilityRole="button"
+      accessibilityLabel={item.label}
+      accessibilityHint={item.subtitle}
       onPress={() => {
         hapticFeedback.lightTick();
         navigateTo(item.screen, item.params);
@@ -269,7 +272,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
         style={[
           styles.header,
           {
-            backgroundColor: isDark ? '#121215' : '#EEF2FF',
+            backgroundColor: isDark ? theme.colors.surface : theme.colors.surfaceVariant,
             borderBottomColor: theme.colors.divider,
           },
         ]}>
@@ -306,11 +309,13 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
 
         {/* Telemetry Pill */}
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Connection status: ${isConnected ? 'Localmind Ready' : 'Air-Gapped Offline'}`}
           onPress={() => navigateTo('ServerConnection')}
           style={[
             styles.telemetryPill,
             {
-              backgroundColor: isDark ? '#18181B' : '#FFFFFF',
+              backgroundColor: isDark ? theme.colors.surfaceElevated : '#FFFFFF',
               borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E0E7FF',
             },
           ]}>
@@ -372,7 +377,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
         style={[
           styles.footer,
           {
-            backgroundColor: isDark ? '#0F0F12' : '#F8FAFC',
+            backgroundColor: isDark ? theme.colors.surface : '#F8FAFC',
             borderTopColor: theme.colors.divider,
           },
         ]}>
@@ -382,7 +387,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
           style={[
             styles.themeToggleRow,
             {
-              backgroundColor: isDark ? '#18181B' : '#FFFFFF',
+              backgroundColor: isDark ? theme.colors.surfaceElevated : '#FFFFFF',
               borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0',
             },
           ]}>

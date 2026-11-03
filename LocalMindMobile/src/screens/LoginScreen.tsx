@@ -205,6 +205,8 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
                     {formErr}
                   </AppText>
                   <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Configure server IP connection"
                     onPress={() => navigation.navigate('ServerConnection')}
                     style={styles.changeServerLink}>
                     <Icon

@@ -41,7 +41,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={styles.backdrop} onPress={onCancel}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss dialog" style={styles.backdrop} onPress={onCancel}>
         <View
           style={[
             styles.dialog,

@@ -24,3 +24,4 @@ for fname in sorted(os.listdir(screens_dir)):
         print(f"[{fname}] Found non-standard radii: {set(odd_radii)}")
 
 print("--- Scan complete ---")
+

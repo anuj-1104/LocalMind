@@ -112,6 +112,8 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
             </Pressable>
 
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Server status: ${connectionStatus}`}
               onPress={() => navigation.navigate('ServerConnection')}
               style={[
                 styles.serverBadge,
@@ -119,9 +121,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.outlineVariant,
                 },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={`Server status: ${connectionStatus}`}>
+              ]}>
               <View
                 style={[
                   styles.statusDot,
@@ -226,6 +226,8 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
                     {formErr}
                   </AppText>
                   <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Configure server IP connection"
                     onPress={() => navigation.navigate('ServerConnection')}
                     style={styles.changeServerLink}>
                     <Icon

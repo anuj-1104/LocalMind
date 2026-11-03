@@ -55,9 +55,10 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
       statusBarTranslucent>
       <View style={styles.sheetRoot}>
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close menu"
           style={styles.backdrop}
           onPress={onClose}
-          accessibilityLabel="Close menu"
         />
         <View
           style={[

@@ -52,3 +52,4 @@ if __name__ == "__main__":
     update_research_screen()
     update_search_screen()
     update_voice_notes_screen()
+

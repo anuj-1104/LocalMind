@@ -30,8 +30,8 @@ export const OfflineBanner: React.FC = () => {
         styles.banner,
         {
           height: animHeight,
-          backgroundColor: theme.dark ? '#3B1D28' : '#FFF4E0',
-          borderBottomColor: theme.dark ? '#78350F' : '#FBBF24',
+          backgroundColor: theme.colors.warningContainer,
+          borderBottomColor: theme.colors.outlineVariant,
         },
       ]}>
       <View style={styles.content}>
@@ -43,7 +43,7 @@ export const OfflineBanner: React.FC = () => {
         <AppText
           size={12}
           weight="medium"
-          color={theme.dark ? '#FDE68A' : '#92400E'}
+          color={theme.colors.onWarning}
           style={styles.text}>
           Server Disconnected — Check your connection to the backend server
         </AppText>

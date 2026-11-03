@@ -342,8 +342,8 @@ export const DocumentViewerScreen: React.FC = () => {
           style={[
             styles.snippetFloatingCard,
             {
-              backgroundColor: theme.dark ? '#1A1E2E' : theme.colors.surface,
-              borderColor: theme.dark ? '#4F46E5' : '#C7D2FE',
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.primary,
               bottom: 64 + Math.max(insets.bottom, spacing.md),
               ...elevation(3, theme.colors.shadow),
             },
