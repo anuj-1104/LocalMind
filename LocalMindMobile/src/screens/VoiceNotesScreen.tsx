@@ -269,7 +269,7 @@ export const VoiceNotesScreen: React.FC = () => {
 
       {/* ── Immersive Multi-Stop Atmospheric Gradient ── */}
       <LinearGradient
-        colors={['#1F1138', '#140A26', '#0A0514']}
+        colors={['#14141B', '#0F1015', '#0B0B0F']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFillObject}

@@ -60,3 +60,4 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   chipDot: {},
 });
+

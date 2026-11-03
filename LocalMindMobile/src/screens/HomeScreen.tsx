@@ -432,13 +432,13 @@ export const HomeScreen: React.FC = () => {
 
         {/* Sovereign AI Studio Spotlight Feature Card */}
         <LinearGradient
-          colors={isDark ? ['#171630', '#101222'] : ['#EEF2FF', '#FFFFFF']}
+          colors={isDark ? ['#181924', '#14141B'] : ['#EEF2FF', '#FFFFFF']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[
             styles.hero,
             {
-              borderColor: isDark ? 'rgba(133, 133, 255, 0.22)' : '#E0E7FF',
+              borderColor: isDark ? theme.colors.outlineVariant : '#E0E7FF',
             },
           ]}>
           <View style={styles.heroTopRow}>

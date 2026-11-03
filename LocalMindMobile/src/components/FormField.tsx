@@ -99,20 +99,16 @@ export const FormField = forwardRef<TextInput, FormFieldProps>(
             styles.inputWrapper,
             {
               backgroundColor: isFocused
-                ? theme.dark
-                  ? '#1B2030'
-                  : colors.surfaceVariant
+                ? colors.surfaceElevated
                 : colors.surfaceContainer,
               borderColor: hasError
                 ? colors.error
                 : isFocused
                   ? colors.primary
                   : isValid
-                    ? '#10B981'
-                    : theme.dark
-                      ? '#2A334A'
-                      : colors.outlineVariant,
-              borderWidth: isFocused || hasError || isValid ? 1.5 : 1,
+                    ? colors.success
+                    : colors.outlineVariant,
+              borderWidth: isFocused ? 2 : (hasError || isValid ? 1.5 : 1), // Clean 2px solid focus ring
               transform: [{ translateX: shakeAnim }],
             },
           ]}>

@@ -384,14 +384,14 @@ export const ResearchScreen: React.FC = () => {
           <LinearGradient
             colors={
               isDark
-                ? ['#141926', '#1A2338', '#111520']
+                ? ['#181924', '#14141B', '#0B0B0F']
                 : ['#1E1B4B', '#312E81', '#4338CA']
             }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[
               styles.heroBanner,
-              isDark && { borderColor: '#2A344A', borderWidth: 1 },
+              isDark && { borderColor: theme.colors.outlineVariant, borderWidth: 1 },
             ]}>
             <View style={styles.heroTopRow}>
               <View style={styles.heroBadge}>

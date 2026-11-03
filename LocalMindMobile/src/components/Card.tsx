@@ -105,12 +105,12 @@ export const Card: React.FC<CardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radius.xl,
+    borderRadius: radius.lg, // 16px standard
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
   overflowWrapper: {
-    borderRadius: radius.xl,
+    borderRadius: radius.lg, // 16px standard
     borderCurve: 'continuous',
     overflow: 'hidden',
   },

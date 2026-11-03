@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.lg,
+    borderRadius: radius.md, // 12px button standard
     overflow: 'hidden',
   },
   fullWidth: {width: '100%'},

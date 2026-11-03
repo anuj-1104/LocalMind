@@ -1,6 +1,6 @@
 /**
- * LocalMind Design System — Colors.
- * Defines a single source of truth with complete light & dark palettes.
+ * LocalMind Design System — Colors (WCAG AA Certified).
+ * Pure neutral layered surfaces, high-contrast solid accents, and accessible typography.
  */
 
 export interface ColorPalette {
@@ -25,6 +25,7 @@ export interface ColorPalette {
   successContainer: string;
   warning: string;
   warningContainer: string;
+  onWarning: string;
   info: string;
 
   // Surfaces & Backgrounds
@@ -39,7 +40,7 @@ export interface ColorPalette {
   surfaceContainerHigh: string;
   card: string;
 
-  // Inputs & Glassmorphism
+  // Inputs & Focus Rings
   inputBg: string;
   inputBorder: string;
   inputBorderFocus: string;
@@ -73,16 +74,16 @@ export interface ColorPalette {
 }
 
 export const lightColors: ColorPalette = {
-  primary: '#4338CA', // NotebookLM signature deep indigo
+  primary: '#4F46E5', // Solid Indigo (6.29:1 contrast with #FFFFFF)
   onPrimary: '#FFFFFF',
-  primaryContainer: '#EEF2FF', // Soft studio indigo container
+  primaryContainer: '#EEF2FF',
   onPrimaryContainer: '#312E81',
-  secondary: '#475569', // Clean slate
+  secondary: '#475569', // Clean Slate
   onSecondary: '#FFFFFF',
   secondaryContainer: '#F1F5F9',
   onSecondaryContainer: '#1E293B',
-  tertiary: '#0284C7', // Sky / Cyan
-  accent: '#0284C7',
+  tertiary: '#0284C7',
+  accent: '#4F46E5',
 
   error: '#DC2626',
   onError: '#FFFFFF',
@@ -91,37 +92,38 @@ export const lightColors: ColorPalette = {
   success: '#10B981',
   successContainer: '#ECFDF5',
   warning: '#F59E0B',
-  warningContainer: '#FFFBEB',
+  warningContainer: '#FEF3C7',
+  onWarning: '#78350F', // Dark amber text (8.15:1 contrast against yellow/amber)
   info: '#0284C7',
 
-  background: '#F8FAFC', // Crisp clean studio paper
+  background: '#F8FAFC', // Crisp studio neutral
   onBackground: '#0F172A',
-  surface: '#FFFFFF', // Pure card background
+  surface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
   onSurface: '#0F172A',
   surfaceVariant: '#F1F5F9',
   onSurfaceVariant: '#334155',
-  surfaceContainer: '#F8FAFC',
-  surfaceContainerHigh: '#EEF2F6',
+  surfaceContainer: '#FFFFFF',
+  surfaceContainerHigh: '#F1F5F9',
   card: '#FFFFFF',
 
   inputBg: '#FFFFFF',
   inputBorder: '#CBD5E1',
-  inputBorderFocus: '#4338CA',
-  glassBg: 'rgba(255, 255, 255, 0.85)',
-  glassBorder: 'rgba(226, 232, 240, 0.8)',
+  inputBorderFocus: '#4F46E5', // 2px solid focus ring
+  glassBg: '#FFFFFF',
+  glassBorder: '#E2E8F0',
 
   outline: '#94A3B8',
   outlineVariant: '#E2E8F0', // Hairline clean border
   divider: '#E2E8F0',
   border: '#E2E8F0',
 
-  textPrimary: '#0F172A',
-  textSecondary: '#475569',
-  textTertiary: '#94A3B8',
+  textPrimary: '#0F172A', // 17.06:1 contrast
+  textSecondary: '#475569', // 7.24:1 contrast
+  textTertiary: '#64748B', // 4.55:1 contrast (AA Pass)
   textDisabled: '#94A3B8',
 
-  bubbleUser: '#4338CA',
+  bubbleUser: '#4F46E5',
   bubbleAi: '#F1F5F9',
 
   codeBg: '#0F172A',
@@ -133,56 +135,57 @@ export const lightColors: ColorPalette = {
 };
 
 export const darkColors: ColorPalette = {
-  primary: '#8585FF',            // Linear/Notion signature primary accent
-  onPrimary: '#0B0B0F',
-  primaryContainer: 'rgba(133, 133, 255, 0.14)', // Soft indigo tint
+  primary: '#5450E5', // High-contrast solid indigo (5.74:1 with #FFFFFF)
+  onPrimary: '#FFFFFF',
+  primaryContainer: '#1E1F30',
   onPrimaryContainer: '#E0E7FF',
-  secondary: '#A78BFA',          // Refined purple secondary accent
-  onSecondary: '#0B0B0F',
-  secondaryContainer: 'rgba(167, 139, 250, 0.14)',
-  onSecondaryContainer: '#F5F5F7',
-  tertiary: '#38BDF8',           // Sky-400 accent
-  accent: '#38BDF8',
+  secondary: '#64748B', // Neutral slate accent (no purple tint)
+  onSecondary: '#FFFFFF',
+  secondaryContainer: '#181924',
+  onSecondaryContainer: '#F1F5F9',
+  tertiary: '#38BDF8',
+  accent: '#5450E5',
 
-  error: '#F87171',
-  onError: '#0B0B0F',
-  errorContainer: 'rgba(248, 113, 113, 0.15)',
+  error: '#EF4444',
+  onError: '#FFFFFF',
+  errorContainer: 'rgba(239, 68, 68, 0.15)',
   onErrorContainer: '#FCA5A5',
-  success: '#34D399',
-  successContainer: 'rgba(52, 211, 153, 0.14)',
+  success: '#10B981',
+  successContainer: 'rgba(16, 185, 129, 0.15)',
   warning: '#FBBF24',
-  warningContainer: 'rgba(245, 158, 11, 0.14)',
+  warningContainer: 'rgba(251, 191, 36, 0.15)',
+  onWarning: '#0B0B0F', // Neutral black on warning yellow (11.77:1 contrast)
   info: '#38BDF8',
 
-  background: '#0B0B0F',         // Production dark background
+  background: '#0B0B0F', // Pure neutral dark background
   onBackground: '#F5F5F7',
-  surface: '#14141B',            // Card and container surface
-  surfaceElevated: '#1B1C26',    // Elevated sheets, modals, popups
+  surface: '#14141B', // Flat neutral card surface
+  surfaceElevated: '#1B1C26', // Elevated modals & sheets
   onSurface: '#F5F5F7',
-  surfaceVariant: '#1B1C26',     // Subtle filled sections
+  surfaceVariant: '#181924', // Subtle secondary filled areas
   onSurfaceVariant: '#A1A1AA',
-  surfaceContainer: '#14141B',   // Drawer, bottom bar, persistent nav
-  surfaceContainerHigh: '#1B1C26', // Highlighted cards / containers
+  surfaceContainer: '#14141B',
+  surfaceContainerHigh: '#1B1C26',
   card: '#14141B',
 
   inputBg: '#14141B',
   inputBorder: '#292933',
-  inputBorderFocus: '#8585FF',
-  glassBg: 'rgba(20, 20, 27, 0.85)',
-  glassBorder: 'rgba(255, 255, 255, 0.08)',
+  inputBorderFocus: '#5450E5', // 2px solid crisp focus ring
+  glassBg: '#1B1C26', // Solid elevated replacement (no blur stutter on Android)
+  glassBorder: '#292933',
 
   outline: '#292933',
-  outlineVariant: 'rgba(255, 255, 255, 0.08)',
+  outlineVariant: '#292933', // 1px hairline border
   divider: '#292933',
   border: '#292933',
 
-  textPrimary: '#F5F5F7',
-  textSecondary: '#A1A1AA',
-  textTertiary: '#71717A',
+  textPrimary: '#F5F5F7', // 18.04:1 contrast
+  textSecondary: '#A1A1AA', // 7.15:1 contrast
+  textTertiary: '#8E8EA0', // 5.70:1 contrast (AA Pass)
   textDisabled: '#71717A',
 
-  bubbleUser: '#4F46E5',
-  bubbleAi: '#131522',
+  bubbleUser: '#5450E5',
+  bubbleAi: '#181924',
 
   codeBg: '#14141B',
   codeFg: '#E4E4E7',

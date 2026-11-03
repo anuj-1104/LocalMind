@@ -444,7 +444,7 @@ export const SearchScreen: React.FC = () => {
                   <View
                     style={[
                       styles.passageBox,
-                      { backgroundColor: isDark ? '#141926' : '#F8FAFC' },
+                      { backgroundColor: isDark ? theme.colors.surfaceElevated : '#F8FAFC' },
                     ]}>
                     <AppText
                       size={13}
