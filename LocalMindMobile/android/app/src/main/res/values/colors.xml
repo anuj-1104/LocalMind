@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Core Brand Colors -->
+    <color name="purple_primary">#6750A4</color>
+    <color name="purple_dark">#4F378B</color>
+    <color name="purple_light">#EADDFF</color>
+    
+    <color name="teal_primary">#006A60</color>
+    <color name="teal_light">#74F8E5</color>
+
+    <color name="black">#000000</color>
+    <color name="white">#FFFFFF</color>
+    
+    <!-- Material 3 Light Theme Colors -->
+    <color name="primary">#6750A4</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_container">#EADDFF</color>
+    <color name="on_primary_container">#21005D</color>
+
+    <color name="secondary">#625B71</color>
+    <color name="on_secondary">#FFFFFF</color>
+    <color name="secondary_container">#E8DEF8</color>
+    <color name="on_secondary_container">#1D192B</color>
+
+    <color name="tertiary">#7D5260</color>
+    <color name="on_tertiary">#FFFFFF</color>
+    <color name="tertiary_container">#FFD8E4</color>
+    <color name="on_tertiary_container">#31111D</color>
+
+    <color name="error">#B3261E</color>
+    <color name="on_error">#FFFFFF</color>
+    <color name="error_container">#F9DEDC</color>
+    <color name="on_error_container">#410E0B</color>
+
+    <color name="background">#FEF7FF</color>
+    <color name="on_background">#1D1B20</color>
+
+    <color name="surface">#FEF7FF</color>
+    <color name="on_surface">#1D1B20</color>
+    <color name="surface_variant">#E7E0EC</color>
+    <color name="on_surface_variant">#49454F</color>
+    
+    <!-- Status & UI Specific -->
+    <color name="splash_bg">#12101E</color>
+    <color name="status_bar">#FEF7FF</color>
+    <color name="navigation_bar">#FEF7FF</color>
+    <color name="splash_status_bar">#12101E</color>
+    <color name="splash_nav_bar">#12101E</color>
+    
+    <color name="bg_screen">#F7F7F9</color>
+    <color name="bg_card">#FFFFFF</color>
+    
+    <color name="text_dark">#1D1B20</color>
+    <color name="text_gray">#49454F</color>
+    <color name="text_gray_light">#79747E</color>
+    
+    <color name="green_online">#12B76A</color>
+    
+    <color name="bubble_user">#6750A4</color>
+    <color name="bubble_ai">#E8DEF8</color>
+    
+    <color name="divider">#E7E0EC</color>
+
+    <!-- Legacy Colors for other XML files -->
+    <color name="bg_card_stroke">#ECEAF6</color>
+    <color name="purple_soft_bg">#F3F0FF</color>
+    <color name="green_online_bg">#E7F9F0</color>
+    <color name="accent_purple_bg">#EDE9FE</color>
+    <color name="accent_purple">#7C3AED</color>
+    <color name="accent_teal_bg">#E6FBF6</color>
+    <color name="accent_teal">#0EA5A6</color>
+    <color name="accent_amber_bg">#FFF4E0</color>
+    <color name="accent_amber">#F59E0B</color>
+    <color name="accent_pink_bg">#FDEAF3</color>
+    <color name="accent_pink">#EC4899</color>
+    <color name="purple_gradient_start">#6C5CE7</color>
+    <color name="purple_gradient_end">#5B4FE9</color>
+    <color name="code_bg">#1E1E2E</color>
+
+    <!-- Other Legacy Colors -->
+    <color name="card_bg_primary">#0d2240</color>
+    <color name="card_bg_secondary">#2a1535</color>
+    <color name="card_bg_tertiary">#0d2926</color>
+    <color name="card_bg_accent">#2a1c0d</color>
+    <color name="card_bg_warning">#2a250d</color>
+    <color name="card_bg_success">#0d2a12</color>
+    <color name="backGround">#0A2379</color>
+    <color name="backGround_light">#E4493BFA</color>
+
+    <!-- LocalMind Design System (Pro) -->
+    <color name="pro_background">#10131e</color>
+    <color name="pro_surface_container">#1c1f2b</color>
+    <color name="pro_surface_low">#181b27</color>
+    <color name="pro_primary">#bac3ff</color>
+    <color name="pro_accent">#4F6BFF</color>
+    <color name="pro_outline">#444655</color>
+    <color name="pro_on_surface">#e0e1f2</color>
+    <color name="pro_on_surface_variant">#c5c5d8</color>
+</resources>

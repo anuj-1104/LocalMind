@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Selected State: Subtle Purple Tint Circle -->
+    <item android:state_checked="true">
+        <inset
+            android:insetLeft="12dp"
+            android:insetRight="12dp"
+            android:insetTop="6dp"
+            android:insetBottom="6dp">
+
+        </inset>
+    </item>
+    <!-- Default State: Transparent -->
+    <item android:drawable="@android:color/transparent" />
+</selector>

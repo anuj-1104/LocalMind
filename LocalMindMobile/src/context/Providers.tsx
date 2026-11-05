@@ -1,10 +1,10 @@
 /** App providers — React Query client + network status subscription. */
-import React, {createContext, useContext, useEffect, useState} from 'react';
-import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-import NetInfo, {NetInfoState} from '@react-native-community/netinfo';
-import {GestureHandlerRootView} from 'react-native-gesture-handler';
-import {SafeAreaProvider} from 'react-native-safe-area-context';
-import {useSettingsStore} from '../store/settingsStore';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useSettingsStore } from '../store/settingsStore';
 
 /* ------------------------------------------------------------------ */
 /* Query client                                                        */
@@ -40,14 +40,22 @@ const NetworkContext = createContext<NetworkContextValue>({
 
 export const useNetwork = () => useContext(NetworkContext);
 
-export function NetworkProvider({children}: {children: React.ReactNode}) {
+export function NetworkProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<NetInfoState | null>(null);
 
   useEffect(() => {
     const unsub = NetInfo.addEventListener(s => {
       setState(s);
-      if (s.isConnected && useSettingsStore.getState().connectionStatus !== 'connected') {
-        void useSettingsStore.getState().probeServerConnection();
+      if (s.isConnected) {
+        if (useSettingsStore.getState().connectionStatus !== 'connected') {
+          void useSettingsStore.getState().probeServerConnection();
+        }
+        // Auto-synchronize application data upon network restoration
+        void import('../services/syncService')
+          .then(({ syncAppData }) => {
+            void syncAppData();
+          })
+          .catch(() => {});
       }
     });
     return unsub;
@@ -61,11 +69,9 @@ export function NetworkProvider({children}: {children: React.ReactNode}) {
   return <NetworkContext.Provider value={value}>{children}</NetworkContext.Provider>;
 }
 
-
-
-export const Providers: React.FC<{children: React.ReactNode}> = ({children}) => {
+export const Providers: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
-    <GestureHandlerRootView style={{flex: 1}}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <NetworkProvider>{children}</NetworkProvider>

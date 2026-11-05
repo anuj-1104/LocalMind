@@ -1,0 +1,86 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+react {
+    autolinkLibrariesWithApp()
+    // By default the 'debug' variant is "debuggable" and is NOT bundled (it is
+    // expected to load from the Metro dev server instead). On an emulator where
+    // the host Metro connection cannot be relied on, that leaves no bundle in
+    // the APK (→ redbox "Unable to load script"). Emptying `debuggableVariants`
+    // makes the debug build embed its JS bundle in assets so the app runs
+    // standalone. Dev support (HMR/reload) remains available when Metro is up.
+    debuggableVariants = []
+}
+
+/**
+ * The React Native Gradle Plugin sets the codename from the version of RN
+ * enabled in your settings. If you don't want them, you can set these here.
+ */
+def enableProguardInReleaseBuilds = false
+def enableSeparateBuildPerCPUArchitecture = false
+
+android {
+    namespace "com.localmind.mobile"
+    ndkVersion rootProject.ext.ndkVersion
+    compileSdk rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        applicationId "com.localmind.mobile"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "0.0.1"
+
+        // DO NOT commit real credentials. Inject via environment at build time.
+        // Example (secret): buildConfigField "String", "SECRET", "\"${secret}\""
+        buildConfigField "String", "BUILD_ENV", "\"release\""
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file("debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+            v1SigningEnabled true
+            v2SigningEnabled true
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            // Use a local keystore. The path/key info is read from a non-committed
+            // `keystore.properties` (see docs/DEPLOYMENT.md). If absent, falls back
+            // to debug signing so a build still succeeds — replace before release.
+            def keystoreProps = new Properties()
+            def keystorePropertiesFile = rootProject.file("keystore.properties")
+            if (keystorePropertiesFile.exists()) {
+                keystorePropertiesFile.withInputStream { keystoreProps.load(it) }
+            }
+            if (keystoreProps.getProperty("storeFile")) {
+                signingConfig signingConfigs.create("release") {
+                    storeFile file(keystoreProps["storeFile"])
+                    storePassword keystoreProps["storePassword"]
+                    keyAlias keystoreProps["keyAlias"]
+                    keyPassword keystoreProps["keyPassword"]
+                }
+            } else {
+                signingConfig signingConfigs.debug
+            }
+            minifyEnabled enableProguardInReleaseBuilds
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+dependencies {
+    implementation("com.facebook.react:react-android")
+    implementation("androidx.core:core-ktx:1.13.1")
+    // Notification listener native module support.
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.facebook.fbjni:fbjni")
+}

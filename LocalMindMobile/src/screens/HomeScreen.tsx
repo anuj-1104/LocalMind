@@ -18,6 +18,7 @@ import { AudioWaveform } from '../components/AudioWaveform';
 import { hapticFeedback } from '../services/hapticService';
 import { subscribeTtsState } from '../services/tts';
 import LinearGradient from 'react-native-linear-gradient';
+import { BrandEmblem } from '../components/BrandEmblem';
 import {
   useDocuments,
   useLocalConversations,
@@ -219,11 +220,7 @@ export const HomeScreen: React.FC = () => {
         <View style={styles.header}>
           <View style={styles.headerText}>
             <View style={styles.studioHeaderRow}>
-              <Image
-                source={require('../assets/app_logo.png')}
-                style={[styles.headerLogoImage, { tintColor: theme.colors.textPrimary }]}
-                resizeMode="contain"
-              />
+              <BrandEmblem size={28} />
               <AppText variant="title" weight="bold" size={19} color={theme.colors.textPrimary} numberOfLines={1}>
                 LocalMind
               </AppText>
@@ -626,6 +623,19 @@ export const HomeScreen: React.FC = () => {
             <AppText size={12} color={theme.colors.textSecondary} align="center" style={{ marginTop: 2 }}>
               Upload PDFs or notes to generate Audio Overviews and grounded AI responses.
             </AppText>
+            <PressableScale
+              onPress={() => nav.navigate('Files' as never)}
+              style={[
+                styles.emptyActionBtn,
+                {
+                  backgroundColor: theme.colors.primary,
+                },
+              ]}>
+              <Icon name="plus" size={15} color={theme.colors.onPrimary} />
+              <AppText size={12} weight="bold" color={theme.colors.onPrimary} style={{ marginLeft: 4 }}>
+                Add First Source
+              </AppText>
+            </PressableScale>
           </Card>
         ) : (
           <View style={{ gap: 8 }}>
@@ -935,6 +945,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: radius.full,
+  },
+  emptyActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    marginTop: 12,
   },
   emptySourcesCard: {
     alignItems: 'center',

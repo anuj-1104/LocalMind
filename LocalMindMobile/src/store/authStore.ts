@@ -1,6 +1,7 @@
 /**
  * Auth store — session state synced with SecureStorage and used by the API
  * interceptor for the Bearer header and refresh flow.
+ * Integrated with centralized syncService for instant post-login data hydration.
  */
 import { create } from 'zustand';
 import type { LoginResponse, User } from '../types/api';
@@ -43,6 +44,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       status: hasValidPersistedSession ? 'authenticated' : 'unauthenticated',
       isHydrated: true,
     });
+    // Trigger non-blocking background data prefetching if already authenticated
+    if (hasValidPersistedSession) {
+      try {
+        const { syncAppData } = await import('../services/syncService');
+        void syncAppData();
+      } catch {}
+    }
   },
 
   setSession: async res => {
@@ -58,6 +66,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } else {
       set({ accessToken: res.access_token, refreshToken: res.refresh_token ?? '', status: 'authenticated' });
     }
+    // Instantly trigger prioritized background data prefetching upon login
+    try {
+      const { syncAppData } = await import('../services/syncService');
+      void syncAppData({ force: true });
+    } catch {}
   },
 
   setTokens: async (access, refresh) => {
@@ -70,6 +83,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     await SecureStorage.clearTokens();
     set({ status: 'unauthenticated', user: null, accessToken: null, refreshToken: null });
+    // Invalidate and purge all in-memory query caches to prevent cross-account data leakage
+    try {
+      const { purgeUserData } = await import('../services/syncService');
+      purgeUserData();
+    } catch {}
   },
 
   /**
@@ -90,11 +108,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     try {
       // Lazy import avoids the authStore → authApi → client → authStore cycle.
-      const {AuthApi} = await import('../api/authApi');
+      const { AuthApi } = await import('../api/authApi');
       const me = await AuthApi.getMe();
       if (me) {
         await SecureStorage.saveUserRole(me.role || 'user');
-        set({user: me});
+        set({ user: me });
       }
     } catch {
       // Keep the hydrated placeholder user; the session itself is untouched.

@@ -76,20 +76,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           contentContainerStyle={styles.quickChipsBar}
           keyboardShouldPersistTaps="handled">
           <Pressable
-            onPress={() => onSend('Summarize the key points and highlights of our conversation in 3 concise bullets.')}
-            style={({ pressed }) => [
-              styles.quickChip,
-              {
-                backgroundColor: theme.dark ? '#18181B' : theme.colors.surfaceContainerHigh,
-                borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
-              },
-              pressed && { opacity: 0.8 },
-            ]}>
-            <Icon name="lightning-bolt" size={13} color={theme.colors.primary} />
-            <AppText size={12} weight="medium">⚡ Summarize Chat</AppText>
-          </Pressable>
-
-          <Pressable
             onPress={() => onSend('What are the critical takeaways and actionable next steps?')}
             style={({ pressed }) => [
               styles.quickChip,

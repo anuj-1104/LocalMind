@@ -1,6 +1,12 @@
 /**
- * Onboarding Screen — 3-step modern carousel introducing LocalMind's core superpowers.
- * Persists completion and routes user forward cleanly.
+ * Onboarding Screen — Modern, immersive 3-step carousel introducing LocalMind's core superpowers.
+ * Redesigned with tier-1 fluid aesthetics:
+ * - Rich hero card with glowing core squircle and floating status pills
+ * - High-contrast modern typography & luminous pill badges
+ * - Feature chip highlight pill tags for instant scannability
+ * - Smooth expanding pagination pill indicators
+ * - Dynamic LinearGradient action CTA button with tactile spring feedback
+ * - Persists completion and cleanly routes forward
  */
 import React, { useRef, useState } from 'react';
 import {
@@ -8,15 +14,15 @@ import {
   Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
-  Pressable,
   StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import { Screen } from '../components/Screen';
 import { AppText } from '../components/AppText';
-import { Button } from '../components/Button';
 import { Icon, type IconName } from '../components/Icon';
+import { PressableScale } from '../components/PressableScale';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing } from '../theme/spacing';
 import { useSettingsStore } from '../store/settingsStore';
@@ -29,38 +35,50 @@ interface Slide {
   id: string;
   icon: IconName;
   badge: string;
+  cardTag: string;
   title: string;
   description: string;
+  chips: [string, string, string];
   accent: string;
+  gradient: [string, string];
 }
 
 const SLIDES: Slide[] = [
   {
     id: '1',
     icon: 'robot',
-    badge: '100% PRIVATE',
+    badge: '100% PRIVATE & OFFLINE',
+    cardTag: 'SOVEREIGN',
     title: 'Server-Powered AI Assistant',
     description:
-      'Interact with intelligent models hosted securely on your server. Chat, ask questions, and summarize thoughts with zero cloud leakage.',
-    accent: '#8E7CFF',
+      'Interact with intelligent neural models hosted securely on your server. Chat, create, and reason with zero cloud leakage.',
+    chips: ['⚡ Local NPU', '🔒 Zero Cloud', '✦ 100% Private'],
+    accent: '#6366F1',
+    gradient: ['#4F46E5', '#7C3AED'],
   },
   {
     id: '2',
-    icon: 'file-document-multiple',
-    badge: 'KNOWLEDGE BASE',
+    icon: 'database-search',
+    badge: 'DEEP KNOWLEDGE BASE',
+    cardTag: 'SMART RAG',
     title: 'Document Intelligence',
     description:
-      'Store PDFs, notes, and text files on your secure server. Semantic vector search lets you query your documents in milliseconds.',
-    accent: '#34D399',
+      'Store PDFs, notes, and documents on your secure server. High-speed vector search delivers instant citations and grounded answers.',
+    chips: ['📄 Smart RAG', '⚡ Fast Search', '🎯 Grounded'],
+    accent: '#10B981',
+    gradient: ['#059669', '#10B981'],
   },
   {
     id: '3',
     icon: 'server-network',
-    badge: 'HIGH SPEED',
+    badge: 'HIGH PERFORMANCE',
+    cardTag: 'REAL-TIME',
     title: 'Seamless Server Inference',
     description:
-      'Connect directly to your private FastAPI backend for real-time document RAG and streaming responses.',
-    accent: '#A78BFA',
+      'Connect directly to your private backend for real-time document indexing, streaming tokens, and sovereign hardware acceleration.',
+    chips: ['⚡ Streaming', '🔗 Auto-Discovery', '🛡️ Sovereign'],
+    accent: '#8B5CF6',
+    gradient: ['#7C3AED', '#A855F7'],
   },
 ];
 
@@ -70,6 +88,7 @@ export const OnboardingScreen: React.FC<Props> = ({ navigation }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
   const setCompletedOnboarding = useSettingsStore(s => s.setCompletedOnboarding);
+  const isCompact = height < 740;
 
   const handleFinish = async () => {
     await setCompletedOnboarding(true);
@@ -80,7 +99,7 @@ export const OnboardingScreen: React.FC<Props> = ({ navigation }) => {
     if (currentIndex < SLIDES.length - 1) {
       flatListRef.current?.scrollToIndex({ index: currentIndex + 1, animated: true });
     } else {
-      handleFinish().catch(() => { });
+      handleFinish().catch(() => {});
     }
   };
 
@@ -92,30 +111,64 @@ export const OnboardingScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
+  const activeSlide = SLIDES[currentIndex] || SLIDES[0];
+
   return (
     <Screen style={styles.container}>
-      {/* Top bar with Skip button */}
-      <View style={styles.topBar}>
-        <View style={styles.logoRow}>
-          <Image
-            source={require('../assets/app_logo.png')}
-            style={{ width: 28, height: 28, marginRight: 8, tintColor: theme.colors.textPrimary }}
-            resizeMode="contain"
-          />
-          <AppText weight="bold" size={16} color={theme.colors.textPrimary} style={styles.logoText}>
-            Localmind
-          </AppText>
-        </View>
-        {currentIndex < SLIDES.length - 1 ? (
-          <Pressable onPress={handleFinish} hitSlop={12} style={styles.skipBtn}>
-            <AppText size={14} weight="medium" color={theme.colors.textSecondary}>
-              Skip
-            </AppText>
-          </Pressable>
-        ) : null}
+      {/* ── Ambient Radial Lighting ── */}
+      <View pointerEvents="none" style={styles.ambientWrapper}>
+        <LinearGradient
+          colors={
+            theme.dark
+              ? ['rgba(99, 102, 241, 0.18)', 'transparent']
+              : ['rgba(99, 102, 241, 0.08)', 'transparent']
+          }
+          style={styles.ambientGlow}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+        />
       </View>
 
-      {/* Slides list */}
+      {/* ── Top Bar with Logo & Skip Chip ── */}
+      <View style={[styles.topBar, isCompact && styles.topBarCompact]}>
+        <View style={styles.logoRow}>
+          <View
+            style={[
+              styles.logoBadge,
+              {
+                backgroundColor: theme.dark ? 'rgba(99, 102, 241, 0.16)' : '#EEF2FF',
+                borderColor: theme.dark ? 'rgba(142, 124, 255, 0.3)' : 'rgba(99, 102, 241, 0.22)',
+              },
+            ]}>
+            <Icon name="brain" size={20} color={theme.dark ? "#A5B4FC" : "#4F46E5"} />
+          </View>
+          <AppText weight="bold" size={17} color={theme.colors.textPrimary} style={styles.logoText}>
+            LocalMind
+          </AppText>
+        </View>
+
+        {currentIndex < SLIDES.length - 1 ? (
+          <PressableScale
+            onPress={handleFinish}
+            style={[
+              styles.skipBtn,
+              {
+                backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.04)',
+                borderColor: theme.dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Skip onboarding">
+            <AppText size={13} weight="semibold" color={theme.colors.textSecondary}>
+              Skip
+            </AppText>
+          </PressableScale>
+        ) : (
+          <View style={{ width: 48 }} />
+        )}
+      </View>
+
+      {/* ── Slides Carousel ── */}
       <FlatList
         ref={flatListRef}
         data={SLIDES}
@@ -126,72 +179,210 @@ export const OnboardingScreen: React.FC<Props> = ({ navigation }) => {
         onScroll={handleScroll}
         scrollEventThrottle={16}
         renderItem={({ item }) => (
-          <View style={[styles.slide, { width }, height < 740 && { paddingBottom: spacing.sm }]}>
+          <View
+            style={[
+              styles.slide,
+              { width },
+              isCompact && styles.slideCompact,
+            ]}>
+            {/* ── Modern Hero Artwork Showcase Card ── */}
             <View
               style={[
-                styles.iconContainer,
-                height < 740 && { width: 96, height: 96, borderRadius: 48, marginBottom: spacing.md },
+                styles.heroCard,
+                isCompact && styles.heroCardCompact,
                 {
-                  backgroundColor: theme.dark ? 'rgba(75, 155, 255, 0.12)' : 'rgba(103, 80, 164, 0.1)',
-                  borderColor: item.accent,
+                  backgroundColor: theme.dark ? '#161622' : '#FFFFFF',
+                  borderColor: theme.dark
+                    ? 'rgba(255, 255, 255, 0.08)'
+                    : 'rgba(226, 232, 240, 0.9)',
+                  shadowColor: item.accent,
                 },
               ]}>
-              <Icon name={item.icon} size={height < 740 ? 46 : 64} color={item.accent} />
+              {/* Subtle background ambient mesh */}
+              <LinearGradient
+                colors={
+                  theme.dark
+                    ? ['rgba(99, 102, 241, 0.12)', 'rgba(0, 0, 0, 0.2)']
+                    : ['rgba(99, 102, 241, 0.06)', 'rgba(255, 255, 255, 0.1)']
+                }
+                style={StyleSheet.absoluteFillObject}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              />
+
+              {/* Concentric rings halo */}
+              <View
+                style={[
+                  styles.outerHalo,
+                  isCompact && styles.outerHaloCompact,
+                  {
+                    borderColor: theme.dark
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'rgba(99, 102, 241, 0.15)',
+                    backgroundColor: theme.dark
+                      ? 'rgba(255, 255, 255, 0.02)'
+                      : 'rgba(99, 102, 241, 0.04)',
+                  },
+                ]}>
+                <View
+                  style={[
+                    styles.middleHalo,
+                    isCompact && styles.middleHaloCompact,
+                    {
+                      backgroundColor: theme.dark
+                        ? 'rgba(99, 102, 241, 0.12)'
+                        : 'rgba(99, 102, 241, 0.08)',
+                    },
+                  ]}>
+                  {/* Glowing Core Squircle */}
+                  <LinearGradient
+                    colors={item.gradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={[
+                      styles.coreSquircle,
+                      isCompact && styles.coreSquircleCompact,
+                      {
+                        shadowColor: item.accent,
+                      },
+                    ]}>
+                    <Icon name={item.icon} size={isCompact ? 40 : 48} color="#FFFFFF" />
+                  </LinearGradient>
+                </View>
+              </View>
+
+              {/* Floating Top-Right Pill */}
+              <View
+                style={[
+                  styles.cardCornerBadge,
+                  {
+                    backgroundColor: theme.dark ? '#1F2030' : '#FFFFFF',
+                    borderColor: theme.dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
+                    shadowColor: item.accent,
+                  },
+                ]}>
+                <Icon name="star-four-points" size={11} color={item.accent} />
+                <AppText size={10} weight="bold" color={item.accent} style={{ marginLeft: 4 }}>
+                  {item.cardTag}
+                </AppText>
+              </View>
             </View>
 
-            <View style={[styles.badgeContainer, height < 740 && { marginBottom: spacing.xs }, { backgroundColor: 'rgba(75, 155, 255, 0.15)' }]}>
-              <AppText size={11} weight="bold" color={item.accent}>
+            {/* ── Pill Tag Badge ── */}
+            <View
+              style={[
+                styles.pillBadge,
+                isCompact && styles.pillBadgeCompact,
+                {
+                  backgroundColor: theme.dark
+                    ? 'rgba(99, 102, 241, 0.14)'
+                    : 'rgba(99, 102, 241, 0.08)',
+                  borderColor: theme.dark
+                    ? 'rgba(142, 124, 255, 0.3)'
+                    : 'rgba(99, 102, 241, 0.22)',
+                },
+              ]}>
+              <Icon name="star-four-points" size={12} color={item.accent} style={{ marginRight: 6 }} />
+              <AppText size={11} weight="bold" color={item.accent} style={styles.pillBadgeText}>
                 {item.badge}
               </AppText>
             </View>
 
+            {/* ── Slide Title ── */}
             <AppText
-              variant={height < 740 ? 'title' : 'display'}
               weight="bold"
               align="center"
               color={theme.colors.textPrimary}
-              style={[styles.title, height < 740 && { marginBottom: spacing.xs, lineHeight: 28 }]}>
+              style={[styles.title, isCompact && styles.titleCompact]}>
               {item.title}
             </AppText>
 
+            {/* ── Slide Description ── */}
             <AppText
-              size={height < 740 ? 13 : 15}
+              size={isCompact ? 13 : 14}
               align="center"
               color={theme.colors.textSecondary}
-              style={[styles.description, height < 740 && { lineHeight: 19 }]}>
+              style={[styles.description, isCompact && styles.descriptionCompact]}>
               {item.description}
             </AppText>
+
+            {/* ── Micro Feature Chips ── */}
+            <View style={[styles.chipsRow, isCompact && styles.chipsRowCompact]}>
+              {item.chips.map((chip: string, idx: number) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.featureChip,
+                    {
+                      backgroundColor: theme.dark
+                        ? 'rgba(255, 255, 255, 0.06)'
+                        : 'rgba(241, 245, 249, 0.9)',
+                      borderColor: theme.dark
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(226, 232, 240, 0.9)',
+                    },
+                  ]}>
+                  <AppText
+                    size={isCompact ? 10 : 11}
+                    weight="semibold"
+                    color={theme.colors.textSecondary}>
+                    {chip}
+                  </AppText>
+                </View>
+              ))}
+            </View>
           </View>
         )}
       />
 
-      {/* Bottom controls */}
-      <View style={styles.bottomBar}>
-        {/* Pagination Dots */}
+      {/* ── Bottom Controls ── */}
+      <View style={[styles.bottomBar, isCompact && styles.bottomBarCompact]}>
+        {/* Dynamic Expanding Pagination Dots */}
         <View style={styles.dotsRow}>
-          {SLIDES.map((_, i) => (
-            <View
-              key={i}
-              style={[
-                styles.dot,
-                {
-                  backgroundColor:
-                    i === currentIndex ? theme.colors.primary : theme.colors.outlineVariant,
-                  width: i === currentIndex ? 24 : 8,
-                },
-              ]}
-            />
-          ))}
+          {SLIDES.map((slide, i) => {
+            const isActive = i === currentIndex;
+            return (
+              <View
+                key={slide.id}
+                style={[
+                  styles.dot,
+                  {
+                    backgroundColor: isActive
+                      ? activeSlide.accent
+                      : theme.dark
+                        ? 'rgba(255, 255, 255, 0.16)'
+                        : '#CBD5E1',
+                    width: isActive ? 26 : 8,
+                  },
+                ]}
+              />
+            );
+          })}
         </View>
 
-        {/* Action button */}
-        <Button
-          title={currentIndex === SLIDES.length - 1 ? 'Get Started' : 'Next'}
-          variant="primary"
-          size="lg"
+        {/* Primary Action Button (Gradient with arrow circle) */}
+        <PressableScale
           onPress={handleNext}
-          style={styles.actionBtn}
-        />
+          containerStyle={styles.actionBtnWrapper}
+          accessibilityRole="button"
+          accessibilityLabel={currentIndex === SLIDES.length - 1 ? 'Get Started' : 'Next slide'}>
+          <LinearGradient
+            colors={activeSlide.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={[styles.actionBtn, isCompact && styles.actionBtnCompact]}>
+            <AppText size={isCompact ? 14 : 15} weight="bold" color="#FFFFFF" style={styles.btnText}>
+              {currentIndex === SLIDES.length - 1 ? 'Get Started' : 'Continue'}
+            </AppText>
+            <View style={styles.arrowCircle}>
+              <Icon
+                name={currentIndex === SLIDES.length - 1 ? 'arrow-right' : 'chevron-right'}
+                size={16}
+                color={activeSlide.accent}
+              />
+            </View>
+          </LinearGradient>
+        </PressableScale>
       </View>
     </Screen>
   );
@@ -202,76 +393,264 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
   },
+  ambientWrapper: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 380,
+    overflow: 'hidden',
+  },
+  ambientGlow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 380,
+  },
+
+  /* ── Top Bar ── */
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    height: 52,
+    paddingTop: spacing.xs,
+    height: 54,
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
+  },
+  topBarCompact: {
+    height: 46,
   },
   logoRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
+  logoBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  logoIcon: {
+    width: 18,
+    height: 18,
+  },
   logoText: {
-    marginLeft: spacing.xs + 2,
+    letterSpacing: -0.4,
   },
   skipBtn: {
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
+    paddingHorizontal: 14,
+    borderRadius: radius.full,
+    borderWidth: 1,
   },
+
+  /* ── Slides ── */
   slide: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing['2xl'],
-    paddingBottom: spacing.xl,
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.sm,
   },
-  iconContainer: {
-    width: 130,
-    height: 130,
-    borderRadius: 65,
-    borderWidth: 2,
-    justifyContent: 'center',
+  slideCompact: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: 0,
+  },
+
+  /* ── Hero Artwork Card ── */
+  heroCard: {
+    width: '100%',
+    maxWidth: 340,
+    height: 190,
+    borderRadius: 24,
+    borderWidth: 1,
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    justifyContent: 'center',
+    marginBottom: 20,
+    overflow: 'hidden',
+    position: 'relative',
+    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
   },
-  badgeContainer: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-    marginBottom: spacing.md,
+  heroCardCompact: {
+    height: 160,
+    marginBottom: 14,
+  },
+  outerHalo: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  outerHaloCompact: {
+    width: 118,
+    height: 118,
+    borderRadius: 59,
+  },
+  middleHalo: {
+    width: 114,
+    height: 114,
+    borderRadius: 57,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  middleHaloCompact: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+  },
+  coreSquircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+  },
+  coreSquircleCompact: {
+    width: 66,
+    height: 66,
+    borderRadius: 20,
+    elevation: 5,
+  },
+  cardCornerBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    elevation: 2,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+  },
+
+  /* ── Content ── */
+  pillBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  pillBadgeCompact: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginBottom: 8,
+  },
+  pillBadgeText: {
+    letterSpacing: 0.8,
   },
   title: {
-    marginBottom: spacing.md,
-    lineHeight: 34,
-  },
-  description: {
-    lineHeight: 22,
+    fontSize: 23,
+    lineHeight: 29,
+    letterSpacing: -0.5,
+    marginBottom: 8,
     maxWidth: 320,
   },
+  titleCompact: {
+    fontSize: 19,
+    lineHeight: 24,
+    marginBottom: 6,
+    maxWidth: 290,
+  },
+  description: {
+    lineHeight: 20,
+    maxWidth: 320,
+    marginBottom: 14,
+  },
+  descriptionCompact: {
+    lineHeight: 18,
+    maxWidth: 290,
+    marginBottom: 10,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  chipsRowCompact: {
+    gap: 6,
+  },
+  featureChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    borderWidth: 1,
+  },
+
+  /* ── Bottom Bar ── */
   bottomBar: {
     paddingHorizontal: spacing.xl,
-    paddingBottom: spacing['2xl'],
+    paddingBottom: spacing.xl,
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
+  },
+  bottomBarCompact: {
+    paddingBottom: spacing.md,
   },
   dotsRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: spacing.xl,
-    gap: spacing.xs + 2,
+    marginBottom: 16,
+    gap: 6,
   },
   dot: {
-    height: 8,
+    height: 7,
     borderRadius: radius.pill,
   },
-  actionBtn: {
+  actionBtnWrapper: {
     width: '100%',
+    borderRadius: radius.full,
+    elevation: 6,
+    shadowColor: '#4F46E5',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.32,
+    shadowRadius: 10,
+  },
+  actionBtn: {
+    height: 52,
+    borderRadius: radius.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  actionBtnCompact: {
+    height: 48,
+  },
+  btnText: {
+    letterSpacing: 0.2,
+  },
+  arrowCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 10,
   },
 });

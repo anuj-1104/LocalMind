@@ -1,12 +1,12 @@
 /**
- * WelcomeScreen — Adaptive, production-grade landing & authentication entry for LocalMind AI.
- * Built with Google / Spotify level polish:
- * - Ambient illuminated brand shield
- * - Responsive sizing (fits any screen from 5-inch compact phones to 6.8+ inch flagships)
- * - Sovereign AI feature cards
- * - Fully visible, responsive CTAs with core Animated transitions & native ripples
- * - Scrollable so CTAs are always reachable
- * - Direct shortcut to Server Connection / Pairing
+ * WelcomeScreen — Modern, production-grade landing & authentication entry for LocalMind AI.
+ * Redesigned with tier-1 fluid aesthetics:
+ * - Illuminated brand badge with ambient glowing backdrop
+ * - Modern typography hierarchy & chip pill badges
+ * - Sleek, elevated Bento feature cards with accent pill tags
+ * - High-impact LinearGradient primary CTA button with tactile spring press
+ * - Refined secondary glass CTA & interactive floating server connectivity chip
+ * - Fully responsive & accessible (WCAG AA certified contrast)
  */
 import React, { useEffect, useRef } from 'react';
 import {
@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import LinearGradient from 'react-native-linear-gradient';
 import { AppText } from '../components/AppText';
+import { BrandEmblem } from '../components/BrandEmblem';
 import { Icon, type IconName } from '../components/Icon';
 import { PressableScale } from '../components/PressableScale';
 import { useTheme } from '../theme/useTheme';
@@ -32,43 +33,41 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Welcome'>;
 
 interface FeatureItem {
   icon: IconName;
-  darkColor: string;
-  lightColor: string;
-  darkBg: string;
-  lightBg: string;
+  tag: string;
+  accentColor: string;
+  badgeBgLight: string;
+  badgeBgDark: string;
   title: string;
   description: string;
 }
 
-const ACCENT_COLOR = '#8E7CFF';
-
 const FEATURES: FeatureItem[] = [
   {
-    icon: 'lightning-bolt',
-    darkColor: ACCENT_COLOR,
-    lightColor: '#6D28D9',
-    darkBg: 'rgba(142, 124, 255, 0.15)',
-    lightBg: 'rgba(142, 124, 255, 0.12)',
-    title: 'Sovereign Local Intelligence',
-    description: 'High-speed neural reasoning running directly on your hardware',
+    icon: 'cpu-64-bit',
+    tag: 'LOCAL NPU',
+    accentColor: '#6366F1',
+    badgeBgLight: 'rgba(99, 102, 241, 0.12)',
+    badgeBgDark: 'rgba(99, 102, 241, 0.22)',
+    title: 'Sovereign Intelligence',
+    description: 'Neural reasoning running on-device without cloud dependence',
   },
   {
-    icon: 'file-document-multiple-outline',
-    darkColor: '#10B981',
-    lightColor: '#059669',
-    darkBg: 'rgba(16, 185, 129, 0.15)',
-    lightBg: 'rgba(5, 150, 105, 0.12)',
+    icon: 'database-search',
+    tag: 'DEEP RAG',
+    accentColor: '#10B981',
+    badgeBgLight: 'rgba(16, 185, 129, 0.12)',
+    badgeBgDark: 'rgba(16, 185, 129, 0.22)',
     title: 'Instant Document RAG',
-    description: 'Query PDFs, Word, & text files with verified, grounded source citations',
+    description: 'Grounded citations from your PDFs, Word, & workspace files',
   },
   {
-    icon: 'lock-check-outline',
-    darkColor: '#38BDF8',
-    lightColor: '#0284C7',
-    darkBg: 'rgba(56, 189, 248, 0.15)',
-    lightBg: 'rgba(2, 132, 199, 0.12)',
+    icon: 'shield-lock-outline',
+    tag: '100% PRIVATE',
+    accentColor: '#0EA5E9',
+    badgeBgLight: 'rgba(14, 165, 233, 0.12)',
+    badgeBgDark: 'rgba(14, 165, 233, 0.22)',
     title: 'Zero Cloud Tracking',
-    description: 'All conversation history and vector embeddings stay strictly on-premises',
+    description: 'Conversations & embeddings stay strictly on your premises',
   },
 ];
 
@@ -82,26 +81,66 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
   const { height: windowHeight } = useWindowDimensions();
   const isCompact = windowHeight < 740;
 
+  // Staggered entry animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(24)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 550, useNativeDriver: true }),
-      Animated.timing(slideAnim, { toValue: 0, duration: 550, useNativeDriver: true }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 500,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        tension: 45,
+        friction: 8,
+        useNativeDriver: true,
+      }),
     ]).start();
-  }, [fadeAnim, slideAnim]);
+
+    // Subtle pulsing for the active server indicator
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 0.6,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    pulseLoop.start();
+
+    return () => pulseLoop.stop();
+  }, [fadeAnim, slideAnim, pulseAnim]);
+
+  const statusColor = isConnected ? '#10B981' : isProbing ? '#3B82F6' : '#F59E0B';
+  const statusText = isConnected
+    ? `Server Online (${serverUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')})`
+    : isProbing
+      ? 'Connecting to Server...'
+      : 'Server Offline • Tap to Connect';
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      {/* Ambient Radial Backdrop Glow */}
-      <View pointerEvents="none" style={styles.glowWrapper}>
+      {/* ── Ambient Radial Lighting ── */}
+      <View pointerEvents="none" style={styles.ambientContainer}>
         <LinearGradient
-          colors={[
-            theme.dark ? 'rgba(142, 124, 255, 0.18)' : 'rgba(142, 124, 255, 0.12)',
-            'transparent',
-          ]}
+          colors={
+            theme.dark
+              ? ['rgba(99, 102, 241, 0.22)', 'rgba(124, 58, 237, 0.08)', 'transparent']
+              : ['rgba(99, 102, 241, 0.12)', 'rgba(199, 210, 254, 0.25)', 'transparent']
+          }
           style={styles.ambientGlow}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
         />
       </View>
 
@@ -109,8 +148,8 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: insets.top + (isCompact ? 10 : 16),
-            paddingBottom: Math.max(insets.bottom + 12, 24),
+            paddingTop: insets.top + (isCompact ? 8 : 16),
+            paddingBottom: Math.max(insets.bottom + 16, 28),
           },
         ]}
         showsVerticalScrollIndicator={false}
@@ -126,36 +165,67 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
           ]}>
           {/* ── Top Hero & Brand Badge ── */}
           <View style={styles.heroSection}>
-            {/* Multi-color brand logo is preserved without flattening tintColor */}
-            <Image
-              source={require('../assets/app_logo.png')}
+            {/* Pill Tag */}
+            <View
               style={[
-                styles.logoBadge,
-                isCompact ? styles.logoBadgeCompact : styles.logoBadgeNormal,
-              ]}
-              resizeMode="contain"
-              accessibilityLabel="LocalMind logo"
-            />
+                styles.brandPill,
+                {
+                  backgroundColor: theme.dark
+                    ? 'rgba(99, 102, 241, 0.14)'
+                    : 'rgba(99, 102, 241, 0.08)',
+                  borderColor: theme.dark
+                    ? 'rgba(142, 124, 255, 0.3)'
+                    : 'rgba(99, 102, 241, 0.22)',
+                },
+              ]}>
+              <Icon
+                name="star-four-points"
+                size={isCompact ? 12 : 13}
+                color={theme.dark ? '#A5B4FC' : '#4F46E5'}
+              />
+              <AppText
+                size={isCompact ? 11 : 12}
+                weight="bold"
+                color={theme.dark ? '#A5B4FC' : '#4F46E5'}
+                style={styles.brandPillText}>
+                SOVEREIGN AI WORKSPACE
+              </AppText>
+            </View>
 
+            {/* Illuminated Brand Logo Badge */}
+            <View style={[styles.logoShieldWrapper, isCompact && styles.logoShieldWrapperCompact]}>
+              <BrandEmblem size={isCompact ? 56 : 68} glow />
+            </View>
+
+            {/* Title & Tagline */}
             <AppText
               style={[styles.brandTitle, isCompact && styles.brandTitleCompact]}
-              weight="bold">
+              weight="bold"
+              color={theme.colors.textPrimary}>
               LocalMind
             </AppText>
 
             <AppText
               style={[styles.heroHeadline, isCompact && styles.heroHeadlineCompact]}
               weight="bold"
-              align="center">
-              Private AI Assistant.{'\n'}Runs on Your Own Hardware.
+              align="center"
+              color={theme.colors.textPrimary}>
+              Private AI Assistant
+            </AppText>
+
+            <AppText
+              style={[styles.heroSubhead, isCompact && styles.heroSubheadCompact]}
+              weight="medium"
+              align="center"
+              color={theme.colors.textSecondary}>
+              Runs securely on your own hardware. Zero data leaks.
             </AppText>
           </View>
 
           {/* ── Feature Highlights ── */}
           <View style={[styles.featuresContainer, isCompact && styles.featuresContainerCompact]}>
             {FEATURES.map(feat => {
-              const iconColor = theme.dark ? feat.darkColor : feat.lightColor;
-              const iconBg = theme.dark ? feat.darkBg : feat.lightBg;
+              const badgeBg = theme.dark ? feat.badgeBgDark : feat.badgeBgLight;
               return (
                 <View
                   key={feat.title}
@@ -163,23 +233,52 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
                     styles.featureCard,
                     isCompact && styles.featureCardCompact,
                     {
-                      backgroundColor: theme.colors.surfaceContainerHigh,
-                      borderColor: theme.colors.outlineVariant,
+                      backgroundColor: theme.dark ? '#161622' : '#FFFFFF',
+                      borderColor: theme.dark
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(226, 232, 240, 0.85)',
                     },
                   ]}>
+                  {/* Glowing Icon Square */}
                   <View
                     style={[
                       styles.featureIconBox,
                       isCompact && styles.iconBoxCompact,
-                      { backgroundColor: iconBg },
+                      { backgroundColor: badgeBg },
                     ]}>
-                    <Icon name={feat.icon} size={isCompact ? 16 : 18} color={iconColor} />
+                    <Icon name={feat.icon} size={isCompact ? 18 : 20} color={feat.accentColor} />
                   </View>
+
+                  {/* Feature Text & Tag */}
                   <View style={styles.featureTextCol}>
-                    <AppText size={isCompact ? 12 : 13} weight="bold">
-                      {feat.title}
-                    </AppText>
-                    <AppText size={12} color={theme.colors.textSecondary}>
+                    <View style={styles.featureTitleRow}>
+                      <AppText
+                        size={isCompact ? 13 : 14}
+                        weight="bold"
+                        color={theme.colors.textPrimary}>
+                        {feat.title}
+                      </AppText>
+                      <View
+                        style={[
+                          styles.miniTag,
+                          {
+                            backgroundColor: theme.dark
+                              ? 'rgba(255, 255, 255, 0.06)'
+                              : 'rgba(99, 102, 241, 0.08)',
+                          },
+                        ]}>
+                        <AppText
+                          size={10}
+                          weight="bold"
+                          color={theme.dark ? '#A1A1AA' : '#4F46E5'}>
+                          {feat.tag}
+                        </AppText>
+                      </View>
+                    </View>
+                    <AppText
+                      size={isCompact ? 11 : 12}
+                      color={theme.colors.textSecondary}
+                      style={styles.featureDesc}>
                       {feat.description}
                     </AppText>
                   </View>
@@ -188,51 +287,76 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
             })}
           </View>
 
-          {/* ── Bottom Action Shelf (Scrollable so CTAs are always reachable) ── */}
+          {/* ── Bottom Action Shelf ── */}
           <View style={[styles.actionShelf, isCompact && styles.actionShelfCompact]}>
+            {/* Primary Action Button (Gradient) */}
             <PressableScale
               onPress={() => navigation.navigate('Login')}
-              style={[
-                styles.primaryCta,
-                isCompact && styles.ctaCompact,
-                { backgroundColor: theme.colors.primary },
-              ]}
+              containerStyle={styles.primaryCtaWrapper}
               accessibilityRole="button"
               accessibilityLabel="Log In to Workspace">
-              <AppText size={isCompact ? 14 : 15} weight="bold" color={theme.colors.onPrimary}>
-                Log In to Workspace
-              </AppText>
-              <Icon name="arrow-right" size={17} color={theme.colors.onPrimary} style={{ marginLeft: 8 }} />
+              <LinearGradient
+                colors={['#4F46E5', '#7C3AED']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[styles.primaryGradientBtn, isCompact && styles.ctaCompact]}>
+                <AppText
+                  size={isCompact ? 14 : 15}
+                  weight="bold"
+                  color="#FFFFFF"
+                  style={styles.primaryBtnText}>
+                  Log In to Workspace
+                </AppText>
+                <View style={styles.arrowCircle}>
+                  <Icon name="arrow-right" size={15} color="#4F46E5" />
+                </View>
+              </LinearGradient>
             </PressableScale>
 
+            {/* Secondary Action Button */}
             <PressableScale
               onPress={() => navigation.navigate('Register')}
               style={[
                 styles.secondaryCta,
                 isCompact && styles.ctaCompact,
                 {
-                  backgroundColor: theme.colors.surfaceContainerHigh,
-                  borderColor: theme.colors.outlineVariant,
+                  backgroundColor: theme.dark ? '#181924' : '#FFFFFF',
+                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.12)' : '#CBD5E1',
                 },
               ]}
               accessibilityRole="button"
               accessibilityLabel="Create Local Account">
+              <Icon
+                name="account-plus-outline"
+                size={17}
+                color={theme.colors.textPrimary}
+                style={{ marginRight: 8 }}
+              />
               <AppText size={isCompact ? 14 : 15} weight="bold" color={theme.colors.textPrimary}>
                 Create Local Account
               </AppText>
             </PressableScale>
 
+            {/* Server Connection Chip */}
             <PressableScale
               onPress={() => navigation.navigate('ServerConnection')}
-              style={[styles.serverPairBtn, isCompact && styles.serverPairBtnCompact]}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              style={[
+                styles.serverChip,
+                isCompact && styles.serverChipCompact,
+                {
+                  backgroundColor: theme.dark ? '#14141E' : '#F1F5F9',
+                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0',
+                },
+              ]}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
               accessibilityLabel={`Server ${isConnected ? 'online' : isProbing ? 'connecting' : 'offline'}, configure connection`}>
-              <View
+              <Animated.View
                 style={[
                   styles.statusDot,
                   {
-                    backgroundColor: isConnected ? '#10B981' : isProbing ? '#3B82F6' : '#F59E0B',
+                    backgroundColor: statusColor,
+                    opacity: isProbing || isConnected ? pulseAnim : 1,
                   },
                 ]}
               />
@@ -241,13 +365,16 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
                 weight="medium"
                 color={theme.colors.textSecondary}
                 numberOfLines={1}
-                ellipsizeMode="middle">
-                {isConnected
-                  ? `Server Online (${serverUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')})`
-                  : isProbing
-                    ? 'Auto-connecting to server...'
-                    : 'Server Offline • Tap to Connect'}
+                ellipsizeMode="middle"
+                style={styles.serverStatusText}>
+                {statusText}
               </AppText>
+              <Icon
+                name="chevron-right"
+                size={16}
+                color={theme.colors.textTertiary}
+                style={{ marginLeft: 4 }}
+              />
             </PressableScale>
           </View>
         </Animated.View>
@@ -260,12 +387,12 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  glowWrapper: {
+  ambientContainer: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 320,
+    height: 380,
     overflow: 'hidden',
   },
   ambientGlow: {
@@ -273,7 +400,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 320,
+    height: 380,
   },
   scrollContent: {
     flexGrow: 1,
@@ -283,69 +410,123 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'space-between',
     width: '100%',
-    maxWidth: 520,
+    maxWidth: 480,
     alignSelf: 'center',
   },
+
+  /* ── Hero Section ── */
   heroSection: {
     alignItems: 'center',
+    paddingTop: 4,
   },
-  logoBadge: {
-    marginBottom: spacing.md,
+  brandPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 5,
+    paddingHorizontal: 13,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    marginBottom: 16,
   },
-  logoBadgeNormal: {
-    width: 68,
-    height: 68,
+  brandPillText: {
+    letterSpacing: 0.6,
   },
-  logoBadgeCompact: {
-    width: 56,
-    height: 56,
-    marginBottom: 8,
+  logoShieldWrapper: {
+    marginBottom: 14,
+    borderRadius: 24,
+  },
+  logoShieldWrapperCompact: {
+    marginBottom: 10,
+  },
+  logoShield: {
+    width: 76,
+    height: 76,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 14,
+  },
+  logoShieldCompact: {
+    width: 62,
+    height: 62,
+    borderRadius: 18,
+  },
+  logoImage: {},
+  logoImageNormal: {
+    width: 44,
+    height: 44,
+  },
+  logoImageCompact: {
+    width: 36,
+    height: 36,
   },
   brandTitle: {
-    fontSize: 27,
-    lineHeight: 33,
-    letterSpacing: -0.5,
-    marginBottom: 6,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.6,
+    marginBottom: 2,
   },
   brandTitleCompact: {
     fontSize: 24,
     lineHeight: 28,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   heroHeadline: {
-    fontSize: 21,
-    lineHeight: 27,
+    fontSize: 18,
+    lineHeight: 24,
     letterSpacing: -0.3,
-    marginBottom: 6,
   },
   heroHeadlineCompact: {
-    fontSize: 18,
-    lineHeight: 23,
-    marginBottom: 4,
+    fontSize: 16,
+    lineHeight: 21,
   },
+  heroSubhead: {
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 4,
+  },
+  heroSubheadCompact: {
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
+  },
+
+  /* ── Features List ── */
   featuresContainer: {
     gap: 10,
-    marginVertical: spacing.md,
+    marginVertical: 14,
   },
   featuresContainerCompact: {
     gap: 8,
-    marginVertical: 12,
+    marginVertical: 10,
   },
   featureCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 11,
-    borderRadius: radius.lg,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: radius.xl,
     borderWidth: 1,
     gap: 12,
+    elevation: 2,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
   },
   featureCardCompact: {
-    padding: 9,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     gap: 10,
   },
   featureIconBox: {
-    width: 36,
-    height: 36,
+    width: 40,
+    height: 40,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -359,49 +540,95 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  featureTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  miniTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+  },
+  featureDesc: {
+    lineHeight: 16,
+  },
+
+  /* ── Action Shelf ── */
   actionShelf: {
-    gap: 9,
-    paddingTop: 4,
+    gap: 10,
+    paddingTop: 6,
   },
   actionShelfCompact: {
     gap: 8,
   },
-  primaryCta: {
-    height: 50,
+  primaryCtaWrapper: {
+    width: '100%',
+    borderRadius: radius.full,
+    elevation: 5,
+    shadowColor: '#4F46E5',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.32,
+    shadowRadius: 10,
+  },
+  primaryGradientBtn: {
+    height: 52,
     borderRadius: radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
+    paddingHorizontal: spacing.lg,
+  },
+  primaryBtnText: {
+    letterSpacing: 0.2,
+  },
+  arrowCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 10,
   },
   secondaryCta: {
     height: 50,
     borderRadius: radius.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaCompact: {
-    height: 48,
-  },
-  serverPairBtn: {
-    minHeight: 44,
+    borderWidth: 1.5,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
+    elevation: 1,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
   },
-  serverPairBtnCompact: {
-    paddingVertical: 4,
+  ctaCompact: {
+    height: 46,
+  },
+  serverChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    alignSelf: 'center',
+    marginTop: 2,
+  },
+  serverChipCompact: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
   },
   statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    marginRight: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  serverStatusText: {
+    maxWidth: 240,
   },
 });

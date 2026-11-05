@@ -886,7 +886,7 @@ export const WorkspacesScreen: React.FC = () => {
             iconColor: '#8B5CF6',
             iconBg: 'rgba(139,92,246,0.12)',
             label: 'Open AI Studio',
-            description: 'Generate Flashcards, Quiz, Summary & Study Guide',
+            description: 'Explore grounded knowledge & document intelligence',
             onPress: () => {
               const ws = wsActions;
               setWsActions(null);

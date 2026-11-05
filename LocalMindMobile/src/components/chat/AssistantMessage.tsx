@@ -69,6 +69,8 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
               <Pressable
                 onPress={onRetry}
                 hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Regenerate error response"
                 style={[styles.retryBtn, { backgroundColor: colors.surfaceContainerHigh }]}>
                 <Icon name="reload" size={13} color={colors.primary} />
                 <AppText size={12} weight="semibold" color={colors.primary} style={{ marginLeft: 4 }}>
@@ -412,20 +414,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modelPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  groundingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
   markdownWrapper: {
     marginTop: 4,
     width: '100%',
@@ -464,16 +452,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 4,
-  },
-  confidenceBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    paddingVertical: 2,
-    paddingHorizontal: 7,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    marginBottom: 6,
   },
   errorBox: {
     gap: spacing.xs,

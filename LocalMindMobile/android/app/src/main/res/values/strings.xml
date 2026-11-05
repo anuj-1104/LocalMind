@@ -1,0 +1,89 @@
+<resources>
+    <string name="app_name">Localmind</string>
+    <string name="check_connection">check_connection</string>
+    <string name="localmind_title">Welcome LocalMind</string>
+    <string name="checking_server">checking_server</string>
+    <!-- TODO: Remove or change this placeholder text -->
+    <string name="hello_blank_fragment">Hello blank fragment</string>
+    <string name="todo">TODO</string>
+    <string name="local_mind">Local Mind AI</string>
+
+    <string name="Email">Email Address</string>
+    <string name="Password">Password</string>
+
+    <string name="registration">Registration</string>
+    <string name="name">Full Name</string>
+
+    <string name="Login">Login</string>
+    <string name="login_message">Don\'t have an account? Register here</string>
+    <string name="register_message">Already have an account? Login here</string>
+    <string name="private_ai_offline_mode">Private AI • Offline Mode</string>
+    <string name="ask_anything_or_search">Ask anything or search...</string>
+    <string name="summarize">Summarize</string>
+    <string name="explain">Explain</string>
+    <string name="generate">Generate</string>
+    <string name="quick_actions">Quick Actions</string>
+
+
+    <!--    <string name="app_name">LocalMind</string>-->
+    <!--    <string name="local_mind">LocalMind</string>-->
+    <!--    <string name="private_ai_offline_mode">Your Private AI Assistant</string>-->
+    <string name="server_online">Server Online</string>
+    <string name="server_ip">192.168.1.12</string>
+    <!--    <string name="ask_anything_or_search">Ask anything or search…</string>-->
+    <string name="hello_user">Hello, User 👋</string>
+    <string name="hero_subtitle">Ask anything, upload documents and get AI-powered answers.</string>
+    <string name="start_new_chat">Start New Chat</string>
+    <!--    <string name="summarize">Summarize</string>-->
+    <!--    <string name="explain">Explain</string>-->
+    <!--    <string name="generate">Generate</string>-->
+    <!--    <string name="quick_actions">Quick Actions</string>-->
+    <string name="new_chat">New Chat</string>
+    <string name="new_chat_desc">Start a new conversation</string>
+    <string name="upload_pdf">Upload PDF</string>
+    <string name="upload_pdf_desc">Upload and ask from documents</string>
+    <string name="my_files">My Files</string>
+    <string name="my_files_desc">View your uploaded files</string>
+    <string name="history">History</string>
+    <string name="history_desc">View recent conversations</string>
+    <string name="recent_chats">Recent Chats</string>
+    <string name="view_all">View All</string>
+    <string name="try_these">Try These</string>
+    <string name="refresh">Refresh</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_assistant">Assistant</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_profile">Profile</string>
+    <string name="tell_me_about_renewable_energy">Tell me about Renewable Energy</string>
+    <string name="explain_quantum_computing">Explain Quantum Computing</string>
+    <string name="summarize_this_pdf">Summarize this PDF</string>
+    <string name="please_sign_in_to_continue">Please sign in to continue</string>
+    <string name="welcome_back">Welcome Back</string>
+    <string name="hello">Hello</string>
+    <string name="_2_days_ago">2 Days Ago</string>
+    <string name="ai_helps_in_personalized_learning">AI helps in personalized learning…</string>
+    <string name="benefits_of_ai_in_education">Benefits of AI in Education</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="machine_learning_is_a_subset_of_ai">Machine Learning is a subset of AI…</string>
+    <string name="explain_machine_learning">Explain Machine Learning</string>
+    <string name="ask_anything">Ask anything...</string>
+    <string name="ai_model_setup">AI Model Setup</string>
+    <string name="model_setup_message">LocalMind AI requires a one-time internet connection to download the selected AI model.\n\nAfter the model is installed, supported AI processing runs locally on the Android device without requiring an internet connection.</string>
+    <string name="download_and_start">Download &amp; Start</string>
+    <string name="approx_download_size">Approx. 1.2 GB Download</string>
+    <string name="verifying_model">Verifying AI Model...</string>
+    <string name="downloading_model">Downloading Model...</string>
+    <string name="ai_status">AI Status: %s</string>
+    <string name="ai_mode">Mode: %s</string>
+    <string name="ai_ready">AI Status: Ready</string>
+    <string name="on_device_offline">Mode: On-Device (Offline)</string>
+    <string name="local_mind_model">Model: Llama 3.2 1B Instruct</string>
+    <string name="model_name_label">Model: %s</string>
+
+
+    <style name="RoundedImageView" parent="">
+        <item name="cornerSize">16dp</item>
+        <item name="cornerFamily">rounded</item>
+    </style>
+</resources>

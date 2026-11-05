@@ -1,6 +1,7 @@
 /** Admin & Monitoring — server metrics, models, diagnostics, snapshots, vector optimize. */
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
+import {useNavigation} from '@react-navigation/native';
 import {Screen} from '../components/Screen';
 import {AppText} from '../components/AppText';
 import {Card} from '../components/Card';
@@ -21,6 +22,7 @@ import {spacing} from '../theme/spacing';
 import type {ModelInfo, SnapshotInfo, SubsystemDiagnostic} from '../types/api-models';
 
 export const AdminScreen: React.FC = () => {
+  const navigation = useNavigation();
   const theme = useTheme();
   const {data: models} = useModels();
   const {
@@ -57,6 +59,19 @@ export const AdminScreen: React.FC = () => {
 
   return (
     <Screen scroll contentContainerStyle={styles.container}>
+      <View style={styles.topHeaderBar}>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          hitSlop={10}
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back">
+          <Icon name="arrow-left" size={20} color={theme.colors.textPrimary} />
+        </Pressable>
+        <AppText variant="subtitle" weight="bold" color={theme.colors.textPrimary} style={{marginLeft: 12}}>
+          Admin & Diagnostics
+        </AppText>
+      </View>
       <Card elevated bordered style={styles.heroCard}>
         <View style={[styles.heroIcon, {backgroundColor: theme.colors.primaryContainer}]}>
           <Icon name="server-network" size={32} color={theme.colors.primary} />
@@ -174,6 +189,20 @@ export const AdminScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  topHeaderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(150,150,150,0.2)',
+  },
   container: {padding: spacing.lg, paddingBottom: spacing['3xl'], width: '100%', maxWidth: 800, alignSelf: 'center'},
   heroCard: {alignItems: 'center', padding: spacing.xl, gap: spacing.xs},
   heroIcon: {

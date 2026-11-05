@@ -20,3 +20,4 @@ lines[113:126] = new_block
 with open(p, 'w', encoding='utf-8', newline='\r\n') as f:
     f.writelines(lines)
 print('RegisterScreen cleanly updated by line slice!')
+

@@ -30,3 +30,4 @@ export * from './ConfirmDialog';
 export * from './SearchBar';
 export * from './Badge';
 export * from './AudioChatModal';
+export * from './BrandEmblem';

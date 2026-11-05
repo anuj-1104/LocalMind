@@ -67,3 +67,4 @@ if __name__ == "__main__":
     patch_register()
     patch_document_detail()
     patch_document_viewer()
+

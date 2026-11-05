@@ -51,3 +51,4 @@ with open(p, 'w', encoding='utf-8', newline='\r\n') as f:
     f.write(c)
 
 print('Duplicate accessibility attributes cleanly resolved!')
+

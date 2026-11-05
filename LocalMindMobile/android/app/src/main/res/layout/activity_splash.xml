@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/pro_background"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- WebGL Background Simulation (Glow layers) -->
+    <View
+        android:id="@+id/glowLayer1"
+        android:layout_width="600dp"
+        android:layout_height="600dp"
+        android:background="@drawable/bg_splash_circle_glow"
+        android:alpha="0.15"
+        android:translationX="-150dp"
+        android:translationY="-150dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <View
+        android:id="@+id/glowLayer2"
+        android:layout_width="500dp"
+        android:layout_height="500dp"
+        android:background="@drawable/bg_splash_circle_glow"
+        android:alpha="0.1"
+        android:translationX="100dp"
+        android:translationY="300dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- Central 3D Logo Simulation -->
+    <FrameLayout
+        android:id="@+id/logoContainer"
+        android:layout_width="280dp"
+        android:layout_height="280dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="0.45">
+
+        <!-- Outer Wireframe/Glow -->
+        <ImageView
+            android:id="@+id/imgOuterGlow"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:src="@drawable/bg_splash_circle_glow"
+            android:alpha="0.2"
+            android:scaleX="1.2"
+            android:scaleY="1.2"
+            android:tint="@color/pro_accent"
+            tools:ignore="UseAppTint" />
+
+        <!-- Logo Icon (Brain/Shield) -->
+        <ImageView
+            android:id="@+id/imgLogo"
+            android:layout_width="140dp"
+            android:layout_height="140dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_localmind_logo"
+            app:tint="@color/pro_primary" />
+
+        <!-- Core Pulse -->
+        <View
+            android:id="@+id/viewCorePulse"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_splash_circle_glow"
+            android:alpha="0.4"
+            android:backgroundTint="@color/pro_accent" />
+
+    </FrameLayout>
+
+    <!-- App Name and Tagline -->
+    <LinearLayout
+        android:id="@+id/titleContainer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:layout_marginTop="20dp"
+        app:layout_constraintTop_toBottomOf="@id/logoContainer"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <TextView
+            android:id="@+id/textAppName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="LOCALMIND AI"
+            android:textColor="@color/pro_on_surface"
+            android:textSize="32sp"
+            android:letterSpacing="0.1"
+            android:fontFamily="sans-serif-black" />
+
+        <TextView
+            android:id="@+id/textTagline"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Intelligence at the Edge"
+            android:textColor="@color/pro_on_surface_variant"
+            android:textSize="14sp"
+            android:alpha="0.7"
+            android:letterSpacing="0.05"
+            android:layout_marginTop="4dp" />
+    </LinearLayout>
+
+    <!-- Bottom Status Pill (Matches HTML) -->
+    <LinearLayout
+        android:id="@+id/bottomStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="48dp"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="10dp"
+        android:background="@drawable/bg_status_pill_pro"
+        android:orientation="horizontal"
+        android:gravity="center"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <TextView
+            android:id="@+id/txtPrivate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="PRIVATE"
+            android:textColor="@color/pro_on_surface"
+            android:textSize="12sp"
+            android:letterSpacing="0.1"
+            android:fontFamily="sans-serif-medium" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=" • "
+            android:textColor="@color/pro_outline"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/txtOffline"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="OFFLINE"
+            android:textColor="@color/pro_on_surface"
+            android:textSize="12sp"
+            android:letterSpacing="0.1"
+            android:fontFamily="sans-serif-medium" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=" • "
+            android:textColor="@color/pro_outline"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/txtSecure"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="SECURE"
+            android:textColor="@color/pro_on_surface"
+            android:textSize="12sp"
+            android:letterSpacing="0.1"
+            android:fontFamily="sans-serif-medium" />
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

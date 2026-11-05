@@ -78,3 +78,4 @@ if __name__ == "__main__":
     update_action_sheet()
     update_confirm_dialog()
     update_offline_banner()
+

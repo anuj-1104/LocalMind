@@ -54,6 +54,7 @@ import type { RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../components/AppText';
+import { BrandEmblem } from '../components/BrandEmblem';
 
 import { ChatBubble } from '../components/ChatBubble';
 
@@ -1430,21 +1431,21 @@ export const ChatScreen: React.FC = () => {
     const suggestions = [
       {
         icon: 'text-box-search-outline' as const,
-        title: 'Summarize documents',
-        subtitle: 'Extract executive insights & core takeaways',
-        prompt: 'Please provide a structured summary of my documents highlighting key takeaways.',
+        title: 'Deep analysis',
+        subtitle: 'Explore core topics, concepts & findings',
+        prompt: 'Please provide an in-depth analysis of the documents highlighting the core concepts and findings.',
       },
       {
-        icon: 'school-outline' as const,
-        title: 'Create study flashcards',
-        subtitle: 'Build active-recall flashcard deck',
-        prompt: 'Create 5 study flashcards based on my notes with clear definitions.',
+        icon: 'checkbox-marked-circle-outline' as const,
+        title: 'Action items',
+        subtitle: 'Extract actionable steps and priorities',
+        prompt: 'Extract all actionable next steps, tasks, and implementation priorities from my notes.',
       },
       {
-        icon: 'help-circle-outline' as const,
-        title: 'Practice exam quiz',
-        subtitle: 'Test your memory with 4-choice questions',
-        prompt: 'Generate a 4-question practice quiz with multiple-choice options and explanations.',
+        icon: 'compare-horizontal' as const,
+        title: 'Compare perspectives',
+        subtitle: 'Contrast viewpoints and approaches',
+        prompt: 'Compare the different perspectives, viewpoints, and methodologies presented in the material.',
       },
       {
         icon: 'lightbulb-on-outline' as const,
@@ -1463,7 +1464,7 @@ export const ChatScreen: React.FC = () => {
           What would you like to explore?
         </AppText>
         <AppText size={13} color={theme.colors.textSecondary} align="center" style={{ marginTop: 4, paddingHorizontal: 24 }}>
-          Ask questions, summarize documents, or practice concepts with your offline AI.
+          Ask questions, analyze documents, and explore insights with your offline AI.
         </AppText>
 
         <View style={styles.emptySuggestionsList}>
@@ -1743,15 +1744,7 @@ export const ChatScreen: React.FC = () => {
 
           <View style={styles.headerUserPressable}>
 
-            <Image
-
-              source={require('../assets/app_logo.png')}
-
-              style={{ width: 32, height: 32, tintColor: theme.colors.textPrimary }}
-
-              resizeMode="contain"
-
-            />
+            <BrandEmblem size={28} />
 
             <View style={{ flex: 1, minWidth: 0 }}>
 
@@ -1952,97 +1945,55 @@ export const ChatScreen: React.FC = () => {
               <View style={styles.suggestionGrid}>
 
                 <Pressable
-
-                  onPress={() => void send('Generate a comprehensive study guide with core concepts, glossary of terms, and 5 practice questions based on our knowledge base.')}
-
+                  onPress={() => void send('Provide an in-depth analysis of the core concepts, topics, and structures discussed in our documents.')}
                   style={({ pressed }) => [
-
                     styles.suggestionCard,
-
                     { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-
                     pressed && { opacity: 0.8 },
-
                   ]}>
-
                   <View style={[styles.oneClickBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : `${theme.colors.primary}18` }]}>
-
                     <Icon name="lightning-bolt" size={10} color={theme.dark ? theme.colors.textSecondary : theme.colors.primary} />
-
-                    <AppText size={9} weight="bold" color={theme.dark ? theme.colors.textSecondary : theme.colors.primary}>Studio Guide</AppText>
-
+                    <AppText size={9} weight="bold" color={theme.dark ? theme.colors.textSecondary : theme.colors.primary}>Analysis</AppText>
                   </View>
-
-                  <Icon name="school-outline" size={20} color={theme.dark ? theme.colors.primary : theme.colors.primary} />
-
-                  <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Study Guide</AppText>
-
-                  <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Key concepts & test prep</AppText>
-
+                  <Icon name="text-box-search-outline" size={20} color={theme.dark ? theme.colors.primary : theme.colors.primary} />
+                  <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Deep Analysis</AppText>
+                  <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Core concepts & findings</AppText>
                 </Pressable>
 
 
 
                 <Pressable
-
-                  onPress={() => void send('Create an executive briefing document summarizing the critical highlights, problem statement, and outcomes.')}
-
+                  onPress={() => void send('Explain the key concepts from our material in clear, intuitive terms with practical examples.')}
                   style={({ pressed }) => [
-
                     styles.suggestionCard,
-
                     { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-
                     pressed && { opacity: 0.8 },
-
                   ]}>
-
                   <View style={[styles.oneClickBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : '#0EA5E918' }]}>
-
                     <Icon name="lightning-bolt" size={10} color={theme.dark ? theme.colors.textSecondary : '#0EA5E9'} />
-
-                    <AppText size={9} weight="bold" color={theme.dark ? theme.colors.textSecondary : '#0EA5E9'}>Executive</AppText>
-
+                    <AppText size={9} weight="bold" color={theme.dark ? theme.colors.textSecondary : '#0EA5E9'}>Clarity</AppText>
                   </View>
-
-                  <Icon name="file-document-outline" size={20} color={theme.dark ? theme.colors.textPrimary : '#0EA5E9'} />
-
-                  <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Briefing Doc</AppText>
-
-                  <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Summary & highlights</AppText>
-
+                  <Icon name="lightbulb-on-outline" size={20} color={theme.dark ? theme.colors.textPrimary : '#0EA5E9'} />
+                  <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Explain Clearly</AppText>
+                  <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Intuitive breakdown</AppText>
                 </Pressable>
 
 
 
                 <Pressable
-
-                  onPress={() => void send('Draft a comprehensive FAQ covering the most important questions and answers, plus a multiple-choice quiz.')}
-
+                  onPress={() => void send('Extract all actionable next steps, recommendations, and execution priorities from the material.')}
                   style={({ pressed }) => [
-
                     styles.suggestionCard,
-
                     { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-
                     pressed && { opacity: 0.8 },
-
                   ]}>
-
                   <View style={[styles.oneClickBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : '#10B98118' }]}>
-
                     <Icon name="lightning-bolt" size={10} color={theme.dark ? theme.colors.textSecondary : '#10B981'} />
-
-                    <AppText size={9} weight="bold" color={theme.dark ? theme.colors.textSecondary : '#10B981'}>Interactive</AppText>
-
+                    <AppText size={9} weight="bold" color={theme.dark ? theme.colors.textSecondary : '#10B981'}>Actionable</AppText>
                   </View>
-
-                  <Icon name="help-circle-outline" size={20} color={theme.dark ? theme.colors.textPrimary : '#10B981'} />
-
-                  <AppText size={13} weight="bold" style={{ marginTop: 6 }}>FAQ & Quiz</AppText>
-
-                  <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Practice questions & review</AppText>
-
+                  <Icon name="checkbox-marked-circle-outline" size={20} color={theme.dark ? theme.colors.textPrimary : '#10B981'} />
+                  <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Action Plan</AppText>
+                  <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Next steps & priorities</AppText>
                 </Pressable>
 
 

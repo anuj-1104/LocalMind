@@ -1,12 +1,12 @@
 /**
  * LoginScreen — Modern, NotebookLM & Spotify fluid aesthetic.
  * Clean, minimal paper card with subtle borders, focused inputs,
- * live server status pill, and instant credential validation.
+ * live server status pill, vector BrandEmblem, and instant credential validation.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,13 +14,14 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppText } from '../components/AppText';
 import { Icon } from '../components/Icon';
-import { Button } from '../components/Button';
 import { FormField } from '../components/FormField';
 import { Divider } from '../components/Divider';
+import { BrandEmblem } from '../components/BrandEmblem';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing, elevation } from '../theme/spacing';
 import { useResponsive } from '../utils/responsive';
@@ -63,6 +64,22 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       void useSettingsStore.getState().probeServerConnection();
     }
   }, [fadeAnim, slideAnim]);
+
+  const enterOfflineMode = async () => {
+    hapticFeedback.mediumClick();
+    await setSession({
+      access_token: 'offline_session_token',
+      refresh_token: 'offline_refresh_token',
+      user: {
+        id: 'offline_user_1',
+        email: email.trim() || 'offline@localmind.ai',
+        name: 'Sovereign User',
+        role: 'user',
+        is_active: true,
+        created_at: new Date().toISOString(),
+      },
+    });
+  };
 
   const submit = async () => {
     const errs = validateLogin(email, password);
@@ -163,22 +180,13 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
               },
             ]}>
 
-            {/* Brand Header */}
-            <View style={styles.brandRow}>
-              <Image
-                source={require('../assets/app_logo.png')}
-                style={{ width: 44, height: 44, tintColor: colors.textPrimary }}
-                resizeMode="contain"
-              />
-              <View style={{ marginLeft: 12 }}>
-                <AppText variant="h2" weight="bold" color={colors.textPrimary}>
-                  Localmind
-                </AppText>
-                <AppText variant="caption" color={colors.textSecondary}>
-                  Private Server AI Assistant
-                </AppText>
-              </View>
-            </View>
+            {/* Brand Header using Vector BrandEmblem */}
+            <BrandEmblem
+              size="md"
+              showText
+              subtitle="Private Server AI Assistant"
+              glow
+            />
 
             <Divider spacing={16} />
 
@@ -219,6 +227,22 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
                       Configure Server IP ({displayHost})
                     </AppText>
                   </Pressable>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Continue in offline sovereign mode"
+                    onPress={enterOfflineMode}
+                    style={[styles.changeServerLink, { marginTop: 6 }]}>
+                    <Icon
+                      name="shield-check"
+                      size={13}
+                      color={colors.secondary}
+                      style={{ marginRight: 4 }}
+                    />
+                    <AppText size={12} weight="bold" color={colors.secondary}>
+                      Continue in Offline Sovereign Mode →
+                    </AppText>
+                  </Pressable>
                 </View>
               </View>
             ) : null}
@@ -256,18 +280,42 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
               containerStyle={{ marginBottom: spacing.lg }}
             />
 
-            {/* Submit Button */}
-            <Button
-              title="Sign In"
-              variant="primary"
-              size="lg"
-              loading={loading}
+            {/* Submit Button with Radiant Gradient */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sign in to your account"
+              disabled={loading}
               onPress={() => {
-                hapticFeedback.lightTick();
+                hapticFeedback.mediumClick();
                 void submit();
               }}
-              style={styles.primaryBtn}
-            />
+              style={({ pressed }) => [
+                styles.submitBtn,
+                pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
+                loading && { opacity: 0.7 },
+              ]}>
+              <LinearGradient
+                colors={['#6366F1', '#4F46E5']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.submitGradient}>
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <View style={styles.btnContent}>
+                    <AppText size={15} weight="bold" color="#FFFFFF">
+                      Sign In
+                    </AppText>
+                    <Icon
+                      name="arrow-right"
+                      size={18}
+                      color="#FFFFFF"
+                      style={{ marginLeft: 6 }}
+                    />
+                  </View>
+                )}
+              </LinearGradient>
+            </Pressable>
 
             <Divider label="OR" spacing={16} />
 
@@ -338,10 +386,6 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
   errBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -355,9 +399,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 6,
   },
-  primaryBtn: {
+  submitBtn: {
     width: '100%',
+    borderRadius: radius.pill,
+    overflow: 'hidden',
     marginTop: spacing.xs,
+    shadowColor: '#6366F1',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  submitGradient: {
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   footer: {
     flexDirection: 'row',

@@ -1,12 +1,12 @@
 /**
  * RegisterScreen — Modern, NotebookLM & Spotify fluid aesthetic.
  * Clean, minimal paper card with subtle borders, focused inputs,
- * live server status pill, and instant field validation.
+ * live server status pill, vector BrandEmblem, and instant field validation.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,13 +14,14 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppText } from '../components/AppText';
 import { Icon } from '../components/Icon';
-import { Button } from '../components/Button';
 import { FormField } from '../components/FormField';
 import { Divider } from '../components/Divider';
+import { BrandEmblem } from '../components/BrandEmblem';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing, elevation } from '../theme/spacing';
 import { useResponsive } from '../utils/responsive';
@@ -162,22 +163,13 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
               },
             ]}>
 
-            {/* Brand Header */}
-            <View style={styles.brandRow}>
-              <Image
-                source={require('../assets/app_logo.png')}
-                style={{ width: 44, height: 44, tintColor: colors.textPrimary }}
-                resizeMode="contain"
-              />
-              <View style={{ marginLeft: 12 }}>
-                <AppText variant="h2" weight="bold" color={colors.textPrimary}>
-                  Create Account
-                </AppText>
-                <AppText variant="caption" color={colors.textSecondary}>
-                  Join LocalMind AI today
-                </AppText>
-              </View>
-            </View>
+            {/* Brand Header using Vector BrandEmblem */}
+            <BrandEmblem
+              size="md"
+              showText
+              subtitle="Join LocalMind AI today"
+              glow
+            />
 
             <Divider spacing={16} />
 
@@ -293,18 +285,42 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
               containerStyle={{ marginBottom: spacing.lg }}
             />
 
-            {/* Submit Button */}
-            <Button
-              title="Create Account"
-              variant="primary"
-              size="lg"
-              loading={loading || success}
+            {/* Submit Button with Radiant Gradient */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Create your account"
+              disabled={loading || success}
               onPress={() => {
-                hapticFeedback.lightTick();
+                hapticFeedback.mediumClick();
                 void submit();
               }}
-              style={styles.primaryBtn}
-            />
+              style={({ pressed }) => [
+                styles.submitBtn,
+                pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
+                (loading || success) && { opacity: 0.7 },
+              ]}>
+              <LinearGradient
+                colors={['#6366F1', '#4F46E5']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.submitGradient}>
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <View style={styles.btnContent}>
+                    <AppText size={15} weight="bold" color="#FFFFFF">
+                      Create Account
+                    </AppText>
+                    <Icon
+                      name="arrow-right"
+                      size={18}
+                      color="#FFFFFF"
+                      style={{ marginLeft: 6 }}
+                    />
+                  </View>
+                )}
+              </LinearGradient>
+            </Pressable>
 
             {/* Terms note */}
             <AppText
@@ -384,10 +400,6 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
   infoBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -409,17 +421,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 6,
   },
-  primaryBtn: {
+  submitBtn: {
     width: '100%',
+    borderRadius: radius.pill,
+    overflow: 'hidden',
     marginTop: spacing.xs,
+    shadowColor: '#6366F1',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  submitGradient: {
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   terms: {
-    marginTop: spacing.md,
-    lineHeight: 18,
+    marginTop: spacing.sm,
+    lineHeight: 16,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
+    marginTop: spacing.xs,
   },
 });

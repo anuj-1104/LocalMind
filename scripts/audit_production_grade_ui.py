@@ -74,3 +74,4 @@ for f, issues in comp_results.items():
         print(f"   • {issue}")
 
 print("\n==================================================================")
+

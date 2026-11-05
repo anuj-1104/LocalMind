@@ -1346,18 +1346,18 @@ export const WorkspaceChatScreen: React.FC = () => {
 
       <View style={styles.promptGrid}>
         <PressableScale
-          onPress={() => void send('Summarize all documents in this workspace with core takeaways and main themes.')}
+          onPress={() => void send('Provide an in-depth analysis of the core concepts, topics, and structures across these documents.')}
           style={[
             styles.promptCard,
             { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
           ]}>
           <View style={[styles.promptBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : `${theme.colors.primary}18` }]}>
             <Icon name="lightning-bolt" size={10} color={theme.colors.primary} />
-            <AppText size={9} weight="bold" color={theme.colors.primary}>Studio Guide</AppText>
+            <AppText size={9} weight="bold" color={theme.colors.primary}>Analysis</AppText>
           </View>
           <Icon name="text-box-search-outline" size={20} color={theme.colors.primary} style={{ marginTop: 4 }} />
-          <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Executive Summary</AppText>
-          <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Core takeaways & themes</AppText>
+          <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Deep Analysis</AppText>
+          <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Core concepts & findings</AppText>
         </PressableScale>
 
         <PressableScale
@@ -1392,13 +1392,7 @@ export const WorkspaceChatScreen: React.FC = () => {
         </Pressable>
 
         <Pressable
-          onPress={() => {
-            navigation.navigate('Slides', {
-              topic: `Flashcards: ${name}`,
-              workspaceId,
-              flashcardMode: true,
-            });
-          }}
+          onPress={() => void send('Compare the different perspectives, viewpoints, and methodologies presented across these documents.')}
           style={({ pressed }) => [
             styles.promptCard,
             { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
@@ -1406,11 +1400,11 @@ export const WorkspaceChatScreen: React.FC = () => {
           ]}>
           <View style={[styles.promptBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : '#8B5CF618' }]}>
             <Icon name="lightning-bolt" size={10} color="#8B5CF6" />
-            <AppText size={9} weight="bold" color="#8B5CF6">Interactive</AppText>
+            <AppText size={9} weight="bold" color="#8B5CF6">Compare</AppText>
           </View>
-          <Icon name="cards-outline" size={20} color="#8B5CF6" style={{ marginTop: 4 }} />
-          <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Flashcards</AppText>
-          <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Interactive recall deck</AppText>
+          <Icon name="compare-horizontal" size={20} color="#8B5CF6" style={{ marginTop: 4 }} />
+          <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Compare Perspectives</AppText>
+          <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Contrast viewpoints & ideas</AppText>
         </Pressable>
       </View>
     </View>
@@ -1809,88 +1803,7 @@ export const WorkspaceChatScreen: React.FC = () => {
 
 
 
-        {/* Modern Studio Quick Action Shelf */}
-        <View style={styles.quickStudioShelf}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.quickStudioScrollContent}>
-            <PressableScale
-              onPress={() => void send('Provide an executive summary of the workspace documents highlighting core themes, findings, and essential takeaways.')}
-              style={[
-                styles.quickStudioPill,
-                {
-                  backgroundColor: theme.dark ? 'rgba(99, 102, 241, 0.15)' : '#EEF2FF',
-                  borderColor: theme.dark ? 'rgba(99, 102, 241, 0.35)' : '#C7D2FE',
-                },
-              ]}>
-              <Icon name="text-box-search-outline" size={13} color={theme.colors.primary} />
-              <AppText size={11.5} weight="bold" color={theme.colors.primary} style={{ marginLeft: 4 }}>
-                Summary
-              </AppText>
-            </PressableScale>
-
-            <PressableScale
-              onPress={() => void send('Generate an active recall study deck with 5 flashcards testing key definitions and concepts.')}
-              style={[
-                styles.quickStudioPill,
-                {
-                  backgroundColor: theme.dark ? 'rgba(168, 85, 247, 0.15)' : '#F5F3FF',
-                  borderColor: theme.dark ? 'rgba(168, 85, 247, 0.35)' : '#DDD6FE',
-                },
-              ]}>
-              <Icon name="cards-outline" size={13} color="#A855F7" />
-              <AppText size={11.5} weight="bold" color="#A855F7" style={{ marginLeft: 4 }}>
-                Flashcards
-              </AppText>
-            </PressableScale>
-
-            <PressableScale
-              onPress={() => void send('Generate a 4-question test prep quiz with multiple choice options (A, B, C, D), correct answers, and explanations based on the uploaded workspace documents.')}
-              style={[
-                styles.quickStudioPill,
-                {
-                  backgroundColor: theme.dark ? 'rgba(245, 158, 11, 0.15)' : '#FFFBEB',
-                  borderColor: theme.dark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
-                },
-              ]}>
-              <Icon name="help-circle-outline" size={13} color="#F59E0B" />
-              <AppText size={11.5} weight="bold" color="#F59E0B" style={{ marginLeft: 4 }}>
-                Quiz
-              </AppText>
-            </PressableScale>
-
-            <PressableScale
-              onPress={() => void send('Generate a hierarchical Mermaid mind map (graph TD) connecting all key concepts and subtopics from the workspace documents.')}
-              style={[
-                styles.quickStudioPill,
-                {
-                  backgroundColor: theme.dark ? 'rgba(6, 182, 212, 0.15)' : '#ECFEFF',
-                  borderColor: theme.dark ? 'rgba(6, 182, 212, 0.35)' : '#A5F3FC',
-                },
-              ]}>
-              <Icon name="sitemap-outline" size={13} color="#06B6D4" />
-              <AppText size={11.5} weight="bold" color="#06B6D4" style={{ marginLeft: 4 }}>
-                Mindmap
-              </AppText>
-            </PressableScale>
-
-            <PressableScale
-              onPress={() => void send('Generate a comprehensive, structured study guide covering all major themes, key definitions, formulas, and exam takeaways from the workspace documents.')}
-              style={[
-                styles.quickStudioPill,
-                {
-                  backgroundColor: theme.dark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
-                  borderColor: theme.dark ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0',
-                },
-              ]}>
-              <Icon name="book-open-page-variant-outline" size={13} color="#10B981" />
-              <AppText size={11.5} weight="bold" color="#10B981" style={{ marginLeft: 4 }}>
-                Study Guide
-              </AppText>
-            </PressableScale>
-          </ScrollView>
-        </View>
+        
 
         <View style={[styles.inputBar, { backgroundColor: theme.colors.surface, borderTopColor: theme.dark ? '#242B3D' : `${theme.colors.outlineVariant}33`, borderTopWidth: 1, paddingBottom: isKeyboardVisible ? 8 : Math.max(bottom, 8) }]}>
 
@@ -2091,7 +2004,7 @@ export const WorkspaceChatScreen: React.FC = () => {
 
           {
 
-            key: 'summary',
+            key: 'analysis',
 
             icon: 'text-box-search-outline',
 
@@ -2099,15 +2012,15 @@ export const WorkspaceChatScreen: React.FC = () => {
 
             iconBg: `${theme.colors.primary}18`,
 
-            label: 'Executive Summary',
+            label: 'Deep Analysis',
 
-            description: 'Synthesize all workspace documents into structured insights',
+            description: 'In-depth analysis of core concepts and topics in your documents',
 
             onPress: () => {
 
               setShowStudioSheet(false);
 
-              void send('Summarize all documents in this workspace with core takeaways and main themes.');
+              void send('Provide an in-depth analysis of the core concepts, topics, and structures across these documents.');
 
             },
 
@@ -2115,79 +2028,47 @@ export const WorkspaceChatScreen: React.FC = () => {
 
           {
 
-            key: 'flashcards',
+            key: 'actions',
 
-            icon: 'cards-outline',
+            icon: 'checkbox-marked-circle-outline',
+
+            iconColor: '#10B981',
+
+            iconBg: '#10B98118',
+
+            label: 'Action Items & Priorities',
+
+            description: 'Extract actionable tasks, deadlines, and next steps',
+
+            onPress: () => {
+
+              setShowStudioSheet(false);
+
+              void send('Extract all key action items, tasks, and implementation priorities from these documents.');
+
+            },
+
+          },
+
+          {
+
+            key: 'compare',
+
+            icon: 'compare-horizontal',
 
             iconColor: '#8B5CF6',
 
             iconBg: '#8B5CF618',
 
-            label: 'Study Flashcards',
+            label: 'Compare Perspectives',
 
-            description: 'Animated 3D card deck with flip reveal & mastery tracking',
-
-            onPress: () => {
-
-              setShowStudioSheet(false);
-
-              navigation.navigate('Slides', {
-
-                topic: `Flashcards: ${name}`,
-
-                workspaceId,
-
-                flashcardMode: true,
-
-              });
-
-            },
-
-          },
-
-          {
-
-            key: 'quiz',
-
-            icon: 'help-circle-outline',
-
-            iconColor: '#F59E0B',
-
-            iconBg: '#F59E0B18',
-
-            label: 'Test Prep Practice Quiz',
-
-            description: 'Multiple-choice exam questions with answers and explanations',
+            description: 'Contrast differing viewpoints, frameworks, and methodologies',
 
             onPress: () => {
 
               setShowStudioSheet(false);
 
-              void send('Generate a 4-question test prep quiz with multiple choice options (A, B, C, D), correct answers, and explanations based on the uploaded workspace documents.');
-
-            },
-
-          },
-
-          {
-
-            key: 'mindmap',
-
-            icon: 'sitemap-outline',
-
-            iconColor: '#06B6D4',
-
-            iconBg: '#06B6D418',
-
-            label: 'Visual Concept Mind Map',
-
-            description: 'Hierarchical Mermaid knowledge graph linking key ideas',
-
-            onPress: () => {
-
-              setShowStudioSheet(false);
-
-              void send('Generate a hierarchical Mermaid mind map (graph TD) connecting all key concepts and subtopics from the workspace documents.');
+              void send('Compare the different perspectives, viewpoints, and methodologies presented across these documents.');
 
             },
 
