@@ -71,6 +71,16 @@ export interface ColorPalette {
   // Ambient & Scrim
   shadow: string;
   scrim: string;
+
+  // Modern UI Redesign Tokens
+  surfaceSubtle: string;
+  borderSubtle: string;
+  borderFocus: string;
+  accentGlow: string;
+  brandViolet: string;
+  brandCyan: string;
+  gradientCard: [string, string];
+  gradientHeader: [string, string];
 }
 
 export const lightColors: ColorPalette = {
@@ -132,6 +142,15 @@ export const lightColors: ColorPalette = {
 
   shadow: '#0F172A',
   scrim: 'rgba(15, 23, 42, 0.45)',
+
+  surfaceSubtle: '#F8FAFC',
+  borderSubtle: 'rgba(15, 23, 42, 0.08)',
+  borderFocus: '#4F46E5',
+  accentGlow: 'rgba(79, 70, 229, 0.12)',
+  brandViolet: '#8B5CF6',
+  brandCyan: '#06B6D4',
+  gradientCard: ['#FFFFFF', '#F8FAFC'],
+  gradientHeader: ['#FFFFFF', '#F1F5F9'],
 };
 
 export const darkColors: ColorPalette = {
@@ -193,4 +212,13 @@ export const darkColors: ColorPalette = {
 
   shadow: '#000000',
   scrim: 'rgba(0, 0, 0, 0.75)',
+
+  surfaceSubtle: '#0E0F17',
+  borderSubtle: 'rgba(255, 255, 255, 0.08)',
+  borderFocus: '#6366F1',
+  accentGlow: 'rgba(99, 102, 241, 0.18)',
+  brandViolet: '#A78BFA',
+  brandCyan: '#22D3EE',
+  gradientCard: ['#161824', '#11121C'],
+  gradientHeader: ['#141522', '#0B0B0F'],
 };

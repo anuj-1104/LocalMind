@@ -12,6 +12,7 @@ import NetInfo from '@react-native-community/netinfo';
 const TTS_SETTINGS_KEY = '@localmind_tts_settings';
 const ONBOARDING_KEY = '@localmind_has_completed_onboarding';
 const HAPTICS_KEY = '@localmind_haptics_enabled';
+const NEW_DESIGN_KEY = '@localmind_use_new_design';
 
 interface TtsSettings {
   language: string;
@@ -36,6 +37,9 @@ interface SettingsState {
   /** Haptic feedback & vibration preferences */
   hapticsEnabled: boolean;
   setHapticsEnabled: (enabled: boolean) => Promise<void>;
+  /** UI Redesign Feature Flag — enables premium animations & layout */
+  useNewDesign: boolean;
+  setUseNewDesign: (enabled: boolean) => Promise<void>;
 
   hydrate: () => Promise<void>;
   probeServerConnection: (targetUrl?: string) => Promise<boolean>;
@@ -169,6 +173,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   ttsSpeed: 1.0,
   ttsPitch: 1.0,
   hapticsEnabled: true,
+  useNewDesign: true,
 
   hydrate: async () => {
     try {
@@ -177,6 +182,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       const rawTts = await AsyncStorage.getItem(TTS_SETTINGS_KEY);
       const rawOnboarding = await AsyncStorage.getItem(ONBOARDING_KEY);
       const rawHaptics = await AsyncStorage.getItem(HAPTICS_KEY);
+      const rawDesign = await AsyncStorage.getItem(NEW_DESIGN_KEY);
       let ttsSettings: TtsSettings = { language: 'auto', speed: 1.0, pitch: 1.0 };
       if (rawTts) {
         try {
@@ -190,6 +196,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         ttsSpeed: ttsSettings.speed ?? 1.0,
         ttsPitch: ttsSettings.pitch ?? 1.0,
         hapticsEnabled: rawHaptics !== null ? rawHaptics === 'true' : true,
+        useNewDesign: rawDesign !== null ? rawDesign === 'true' : true,
         isHydrated: true,
       });
     } catch {
@@ -365,5 +372,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setHapticsEnabled: async enabled => {
     set({ hapticsEnabled: enabled });
     await AsyncStorage.setItem(HAPTICS_KEY, String(enabled)).catch(() => { });
+  },
+
+  setUseNewDesign: async enabled => {
+    set({ useNewDesign: enabled });
+    await AsyncStorage.setItem(NEW_DESIGN_KEY, String(enabled)).catch(() => { });
   },
 }));
