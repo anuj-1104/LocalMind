@@ -105,6 +105,7 @@ import type { MainStackParamList } from '../navigation/MainStack';
 import { useSettingsStore } from '../store/settingsStore';
 
 import { hapticFeedback } from '../services/hapticService';
+import * as UI from '../components/ui';
 
 
 
@@ -118,7 +119,7 @@ const uid = () => `c_${Date.now()}_${localSeq++}`;
 
 
 
-export const ChatScreen: React.FC = () => {
+const ChatScreenContent: React.FC = () => {
 
   const theme = useTheme();
 
@@ -142,7 +143,11 @@ export const ChatScreen: React.FC = () => {
 
   const displayName = (localUser?.name || me?.full_name || me?.name || user?.name || 'You').trim();
 
-  const isInsideTab = Boolean(navigation.getParent()?.getState()?.type === 'tab');
+  const isInsideTab = Boolean(
+    typeof navigation?.getParent === 'function' &&
+    typeof navigation.getParent()?.getState === 'function' &&
+    navigation.getParent()?.getState()?.type === 'tab',
+  );
 
 
 
@@ -2521,6 +2526,14 @@ export const ChatScreen: React.FC = () => {
 
   );
 
+};
+
+export const ChatScreen: React.FC = () => {
+  return (
+    <UI.ErrorBoundary name="ChatScreen">
+      <ChatScreenContent />
+    </UI.ErrorBoundary>
+  );
 };
 
 

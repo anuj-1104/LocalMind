@@ -9,6 +9,8 @@ import { RegisterScreen } from '../src/screens/RegisterScreen';
 import { SplashScreen } from '../src/screens/SplashScreen';
 import { WelcomeScreen } from '../src/screens/WelcomeScreen';
 import { OnboardingScreen } from '../src/screens/OnboardingScreen';
+import { ChatScreen } from '../src/screens/ChatScreen';
+import { ChatsScreen } from '../src/screens/ChatsScreen';
 import { useSettingsStore } from '../src/store/settingsStore';
 
 
@@ -25,7 +27,7 @@ jest.mock('@react-navigation/native', () => ({
     }),
   }),
   useRoute: () => ({ params: {} }),
-  useFocusEffect: (cb: any) => cb(),
+  useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]),
 }));
 
 // Mock toast context (avoids importing Providers -> @react-native-community/netinfo native module)
@@ -140,6 +142,16 @@ describe('Screen Feature Render Tests', () => {
 
   it('renders WorkspacesScreen without crashing', () => {
     const tree = renderWithClient(<WorkspacesScreen />);
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders ChatsScreen without crashing', () => {
+    const tree = renderWithClient(<ChatsScreen />);
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders ChatScreen without crashing', () => {
+    const tree = renderWithClient(<ChatScreen />);
     expect(tree.toJSON()).toBeTruthy();
   });
 });
