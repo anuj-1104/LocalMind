@@ -31,3 +31,5 @@ export * from './SearchBar';
 export * from './Badge';
 export * from './AudioChatModal';
 export * from './BrandEmblem';
+export * as UI from './ui';
+

@@ -32,17 +32,28 @@ export function useMotion(): UseMotionReturn {
 
   useEffect(() => {
     // 1. Initial check for OS accessibility reduce motion
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(enabled => setIsReducedMotion(Boolean(enabled)))
-      .catch(() => setIsReducedMotion(false));
+    if (typeof AccessibilityInfo?.isReduceMotionEnabled === 'function') {
+      try {
+        AccessibilityInfo.isReduceMotionEnabled()
+          ?.then(enabled => setIsReducedMotion(Boolean(enabled)))
+          ?.catch(() => setIsReducedMotion(false));
+      } catch {
+        setIsReducedMotion(false);
+      }
+    }
 
     // 2. Real-time subscription to OS accessibility setting
-    const subscription = AccessibilityInfo.addEventListener(
-      'reduceMotionChanged',
-      (enabled: boolean) => {
-        setIsReducedMotion(enabled);
-      },
-    );
+    let subscription: { remove: () => void } | undefined;
+    if (typeof AccessibilityInfo?.addEventListener === 'function') {
+      try {
+        subscription = AccessibilityInfo.addEventListener(
+          'reduceMotionChanged',
+          (enabled: boolean) => {
+            setIsReducedMotion(enabled);
+          },
+        );
+      } catch {}
+    }
 
     return () => {
       subscription?.remove();
@@ -92,3 +103,4 @@ export function useMotion(): UseMotionReturn {
     [isReducedMotion, isLowPowerMode, useNewDesign, getSpring, getDuration, getStaggerDelay],
   );
 }
+

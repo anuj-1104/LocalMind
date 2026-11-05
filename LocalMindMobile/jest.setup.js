@@ -1,5 +1,13 @@
 // Jest setup for React Native + native module mocks.
+import { Animated } from 'react-native';
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock';
+
+// Prevent infinite timer recursion during Jest test execution of looped animations
+Animated.loop = jest.fn(() => ({
+  start: jest.fn(),
+  stop: jest.fn(),
+  reset: jest.fn(),
+}));
 
 jest.mock('react-native/Libraries/Animated/animations/TimingAnimation', () => {
   return class TimingAnimation {
@@ -17,6 +25,12 @@ jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage);
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'dark'),
+}));
+
+jest.mock('react-native/Libraries/Components/AccessibilityInfo/AccessibilityInfo', () => ({
+  isReduceMotionEnabled: jest.fn(() => Promise.resolve(false)),
+  isScreenReaderEnabled: jest.fn(() => Promise.resolve(false)),
+  addEventListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
 
 
