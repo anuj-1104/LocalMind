@@ -20,6 +20,9 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppText } from '../components/AppText';
 import { Icon } from '../components/Icon';
 import { FormField } from '../components/FormField';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
+import { Input } from '../components/ui/Input';
+import { PressableScale } from '../components/ui/PressableScale';
 import { Divider } from '../components/Divider';
 import { BrandEmblem } from '../components/BrandEmblem';
 import { useTheme } from '../theme/useTheme';
@@ -35,13 +38,20 @@ import type { AuthStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
-export const LoginScreen: React.FC<Props> = ({ navigation }) => {
+export const LoginScreen: React.FC<Props> = props => (
+  <ErrorBoundary name="LoginScreen">
+    <LoginScreenInner {...props} />
+  </ErrorBoundary>
+);
+
+const LoginScreenInner: React.FC<Props> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const { colors, dark } = useTheme();
   const { contentMaxWidth } = useResponsive();
   const setSession = useAuthStore(s => s.setSession);
   const serverUrl = useSettingsStore(s => s.serverUrl);
   const connectionStatus = useSettingsStore(s => s.connectionStatus);
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -248,37 +258,73 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             ) : null}
 
             {/* Form Fields */}
-            <FormField
-              label="Email Address"
-              leftIcon="email-outline"
-              value={email}
-              onChangeText={t => {
-                setEmail(t);
-                setFormErr(null);
-              }}
-              placeholder="name@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              error={errors.email}
-              isValid={/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())}
-              containerStyle={{ marginBottom: spacing.md }}
-            />
+            {useNewDesign ? (
+              <>
+                <Input
+                  label="Email Address"
+                  leftIcon="email-outline"
+                  value={email}
+                  onChangeText={t => {
+                    setEmail(t);
+                    setFormErr(null);
+                  }}
+                  placeholder="name@example.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  error={errors.email}
+                  clearable
+                  containerStyle={{ marginBottom: spacing.md }}
+                />
+                <Input
+                  label="Password"
+                  leftIcon="lock-outline"
+                  value={password}
+                  onChangeText={t => {
+                    setPassword(t);
+                    setFormErr(null);
+                  }}
+                  placeholder="••••••••"
+                  isPassword
+                  error={errors.password}
+                  containerStyle={{ marginBottom: spacing.lg }}
+                />
+              </>
+            ) : (
+              <>
+                <FormField
+                  label="Email Address"
+                  leftIcon="email-outline"
+                  value={email}
+                  onChangeText={t => {
+                    setEmail(t);
+                    setFormErr(null);
+                  }}
+                  placeholder="name@example.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  error={errors.email}
+                  isValid={/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())}
+                  containerStyle={{ marginBottom: spacing.md }}
+                />
 
-            <FormField
-              label="Password"
-              leftIcon="lock-outline"
-              value={password}
-              onChangeText={t => {
-                setPassword(t);
-                setFormErr(null);
-              }}
-              placeholder="••••••••"
-              isPassword
-              error={errors.password}
-              isValid={password.length >= 8}
-              containerStyle={{ marginBottom: spacing.lg }}
-            />
+                <FormField
+                  label="Password"
+                  leftIcon="lock-outline"
+                  value={password}
+                  onChangeText={t => {
+                    setPassword(t);
+                    setFormErr(null);
+                  }}
+                  placeholder="••••••••"
+                  isPassword
+                  error={errors.password}
+                  isValid={password.length >= 8}
+                  containerStyle={{ marginBottom: spacing.lg }}
+                />
+              </>
+            )}
 
             {/* Submit Button with Radiant Gradient */}
             <Pressable

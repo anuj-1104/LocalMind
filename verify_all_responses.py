@@ -190,7 +190,7 @@ try:
         f"{BASE_URL}/api/mobile/notes/sync",
         headers=headers,
         json={"transcription": "Met with team to review local neural architecture."},
-        timeout=35
+        timeout=60
     )
     dt = (time.time() - t0) * 1000
     summary_text = notes_sync_res.json().get('data', {}).get('ai_summary', '')

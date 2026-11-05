@@ -27,6 +27,7 @@ import { PressableScale } from '../components/PressableScale';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing } from '../theme/spacing';
 import { useSettingsStore } from '../store/settingsStore';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import type { AuthStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Welcome'>;
@@ -71,7 +72,13 @@ const FEATURES: FeatureItem[] = [
   },
 ];
 
-export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
+export const WelcomeScreen: React.FC<Props> = props => (
+  <ErrorBoundary name="WelcomeScreen">
+    <WelcomeScreenInner {...props} />
+  </ErrorBoundary>
+);
+
+const WelcomeScreenInner: React.FC<Props> = ({ navigation }) => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const connectionStatus = useSettingsStore(s => s.connectionStatus);

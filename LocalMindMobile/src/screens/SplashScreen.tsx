@@ -21,6 +21,7 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import { AppText } from '../components/AppText';
 import { Icon } from '../components/Icon';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 
 const BG = '#08080E';
 const ACCENT = '#6366F1';
@@ -33,7 +34,13 @@ export interface SplashScreenProps {
   onAnimationComplete?: () => void;
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ onAnimationComplete }) => {
+export const SplashScreen: React.FC<SplashScreenProps> = props => (
+  <ErrorBoundary name="SplashScreen">
+    <SplashScreenInner {...props} />
+  </ErrorBoundary>
+);
+
+const SplashScreenInner: React.FC<SplashScreenProps> = ({ onAnimationComplete }) => {
   const { height } = useWindowDimensions();
   const isCompact = height < 740;
 

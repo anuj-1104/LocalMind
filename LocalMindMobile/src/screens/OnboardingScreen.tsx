@@ -26,6 +26,7 @@ import { PressableScale } from '../components/PressableScale';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing } from '../theme/spacing';
 import { useSettingsStore } from '../store/settingsStore';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '../navigation/types';
 
@@ -82,7 +83,13 @@ const SLIDES: Slide[] = [
   },
 ];
 
-export const OnboardingScreen: React.FC<Props> = ({ navigation }) => {
+export const OnboardingScreen: React.FC<Props> = props => (
+  <ErrorBoundary name="OnboardingScreen">
+    <OnboardingScreenInner {...props} />
+  </ErrorBoundary>
+);
+
+const OnboardingScreenInner: React.FC<Props> = ({ navigation }) => {
   const { width, height } = useWindowDimensions();
   const theme = useTheme();
   const [currentIndex, setCurrentIndex] = useState(0);

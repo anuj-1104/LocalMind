@@ -21,6 +21,9 @@ import { Button } from '../components/Button';
 import { FormField } from '../components/FormField';
 import { Icon } from '../components/Icon';
 import { HeaderBar } from '../components/HeaderBar';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
+import { Chip } from '../components/ui/Chip';
+import { Input } from '../components/ui/Input';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing, elevation } from '../theme/spacing';
 import { useSettingsStore } from '../store/settingsStore';
@@ -34,7 +37,13 @@ const PRESETS = [
   { label: 'Local Wi-Fi', url: 'http://192.168.1.100:8000/' },
 ];
 
-export const ServerConnectionScreen: React.FC = () => {
+export const ServerConnectionScreen: React.FC = () => (
+  <ErrorBoundary name="ServerConnectionScreen">
+    <ServerConnectionScreenInner />
+  </ErrorBoundary>
+);
+
+const ServerConnectionScreenInner: React.FC = () => {
   const theme = useTheme();
   const navigation = useNavigation();
   const isDark = theme.dark;
@@ -44,6 +53,7 @@ export const ServerConnectionScreen: React.FC = () => {
   const connectionDetail = useSettingsStore(s => s.connectionDetail);
   const setServerUrl = useSettingsStore(s => s.setServerUrl);
   const setConnectionStatus = useSettingsStore(s => s.setConnectionStatus);
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
 
   const [url, setUrl] = useState(currentServerUrl);
   const [error, setError] = useState<string | null>(null);
@@ -188,6 +198,20 @@ export const ServerConnectionScreen: React.FC = () => {
             <View style={styles.presetsRow}>
               {PRESETS.map(p => {
                 const isActive = url === p.url;
+                if (useNewDesign) {
+                  return (
+                    <Chip
+                      key={p.label}
+                      label={p.label}
+                      selected={isActive}
+                      onPress={() => {
+                        setUrl(p.url);
+                        setError(null);
+                      }}
+                      style={{ marginHorizontal: 3 }}
+                    />
+                  );
+                }
                 return (
                   <Pressable
                     key={p.label}

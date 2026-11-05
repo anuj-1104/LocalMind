@@ -7,6 +7,8 @@ import { ServerConnectionScreen } from '../src/screens/ServerConnectionScreen';
 import { LoginScreen } from '../src/screens/LoginScreen';
 import { RegisterScreen } from '../src/screens/RegisterScreen';
 import { SplashScreen } from '../src/screens/SplashScreen';
+import { WelcomeScreen } from '../src/screens/WelcomeScreen';
+import { OnboardingScreen } from '../src/screens/OnboardingScreen';
 import { useSettingsStore } from '../src/store/settingsStore';
 
 
@@ -113,6 +115,20 @@ describe('Screen Feature Render Tests', () => {
   it('renders ServerConnectionScreen without crashing', () => {
     const tree = renderWithClient(
       <ServerConnectionScreen navigation={{ goBack: mockGoBack } as any} route={{} as any} />,
+    );
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders WelcomeScreen without crashing', () => {
+    const tree = renderWithClient(
+      <WelcomeScreen navigation={{ navigate: mockNavigate } as any} route={{} as any} />,
+    );
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders OnboardingScreen without crashing', () => {
+    const tree = renderWithClient(
+      <OnboardingScreen navigation={{ replace: mockNavigate } as any} route={{} as any} />,
     );
     expect(tree.toJSON()).toBeTruthy();
   });

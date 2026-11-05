@@ -17,6 +17,7 @@ interface Props {
   children: ReactNode;
   fallback?: ReactNode;
   onReset?: () => void;
+  name?: string;
 }
 
 interface State {
@@ -35,7 +36,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    logger.error('ErrorBoundary', 'Unhandled UI Exception caught by boundary:', error, errorInfo);
+    logger.error(this.props.name || 'ErrorBoundary', 'Unhandled UI Exception caught by boundary:', error, errorInfo);
   }
 
   handleReset = () => {
