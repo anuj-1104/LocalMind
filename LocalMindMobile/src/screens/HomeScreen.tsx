@@ -1,10 +1,11 @@
 /**
- * Home Dashboard — Google NotebookLM Studio & Interactive UI.
+ * Home Dashboard — LocalMind Sovereign AI Studio & Interactive UI.
  * Features NotebookLM-inspired design language with Studio Audio Overview,
- * grounded Sources Shelf, Studio Guide Prompts, and Studio AI Supertools.
+ * grounded Sources Shelf, Studio Guide Prompts, Studio AI Supertools,
+ * and Recent Conversations shelf wrapped in an ErrorBoundary with useNewDesign support.
  */
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Screen } from '../components/Screen';
@@ -13,7 +14,7 @@ import { Card } from '../components/Card';
 import { Icon, type IconName } from '../components/Icon';
 import { Avatar } from '../components/Avatar';
 import { DocumentListSkeleton } from '../components/Loader';
-import { PressableScale, StatusChip, docStateFromStatus } from '../components/Premium';
+import { StatusChip, docStateFromStatus } from '../components/Premium';
 import { AudioWaveform } from '../components/AudioWaveform';
 import { hapticFeedback } from '../services/hapticService';
 import { subscribeTtsState } from '../services/tts';
@@ -30,10 +31,12 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { useAppNavigation } from '../hooks/useAppNavigation';
 import { useThemeStore } from '../store/themeStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing } from '../theme/spacing';
 import { formatBytes } from '../utils/format';
 import { getFileTypeInfo } from '../utils/fileIcons';
+import * as UI from '../components/ui';
 
 interface AiToolItem {
   key: string;
@@ -45,7 +48,7 @@ interface AiToolItem {
   onPress: () => void;
 }
 
-export const HomeScreen: React.FC = () => {
+const HomeScreenContent: React.FC = () => {
   const theme = useTheme();
   const nav = useNavigation();
   const appNav = useAppNavigation();
@@ -58,6 +61,8 @@ export const HomeScreen: React.FC = () => {
 
   const user = useAuthStore(s => s.user);
   const setPreference = useThemeStore(s => s.setPreference);
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
+
   const { data: me, refetch: refetchMe } = useMe();
   const { data: localUser, refetch: refetchLocalUser } = useLocalUser();
   const { data: remoteDocuments, isLoading: docsLoading, refetch: refetchDocs } = useDocuments();
@@ -73,6 +78,7 @@ export const HomeScreen: React.FC = () => {
     });
     return () => unsub();
   }, []);
+
   const [refreshing, setRefreshing] = useState(false);
 
   const handleRefresh = async () => {
@@ -109,6 +115,11 @@ export const HomeScreen: React.FC = () => {
     return [];
   }, [remoteDocuments, localFiles]);
 
+  const recentConversations = React.useMemo(() => {
+    if (!conversations || conversations.length === 0) return [];
+    return conversations.slice(0, 3);
+  }, [conversations]);
+
   const displayName = (localUser?.name || me?.full_name || me?.name || user?.name || 'User').trim();
   const firstName = displayName.split(/\s+/)[0] || 'User';
   const hour = new Date().getHours();
@@ -121,7 +132,7 @@ export const HomeScreen: React.FC = () => {
   };
 
   /**
-   * Complete Studio AI Supertools — 6 distinct capabilities
+   * Studio AI Supertools — 5 distinct sovereign capabilities
    */
   const aiTools: AiToolItem[] = React.useMemo(
     () => [
@@ -193,8 +204,6 @@ export const HomeScreen: React.FC = () => {
     [isDark, appNav, combinedDocs],
   );
 
-
-
   const sourceDocs = React.useMemo(() => combinedDocs.slice(0, 3), [combinedDocs]);
   const totalSourcesCount = combinedDocs.length;
   const workspacesCount = workspaces?.length ?? 0;
@@ -225,7 +234,15 @@ export const HomeScreen: React.FC = () => {
                 LocalMind
               </AppText>
               {!isCompact && (
-                <View style={[styles.studioBadgePill, { backgroundColor: 'rgba(133, 133, 255, 0.12)', borderColor: 'rgba(133, 133, 255, 0.25)', borderWidth: 1 }]}>
+                <View
+                  style={[
+                    styles.studioBadgePill,
+                    {
+                      backgroundColor: isDark ? 'rgba(133, 133, 255, 0.14)' : 'rgba(99, 102, 241, 0.12)',
+                      borderColor: isDark ? 'rgba(133, 133, 255, 0.28)' : 'rgba(99, 102, 241, 0.25)',
+                      borderWidth: 1,
+                    },
+                  ]}>
                   <AppText size={9} weight="bold" color={theme.colors.primary}>
                     STUDIO
                   </AppText>
@@ -236,14 +253,14 @@ export const HomeScreen: React.FC = () => {
 
           {/* Quick Header Action Icons (Theme toggle + Profile) */}
           <View style={styles.headerActionsRow}>
-            <Pressable
+            <UI.PressableScale
               onPress={toggleTheme}
               hitSlop={8}
               style={[
                 styles.headerBtn,
                 {
                   backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : theme.colors.border,
                   borderWidth: 1,
                 },
               ]}
@@ -254,21 +271,30 @@ export const HomeScreen: React.FC = () => {
                 size={18}
                 color={isDark ? '#FBBF24' : theme.colors.primary}
               />
-            </Pressable>
+            </UI.PressableScale>
 
-            <Pressable
+            <UI.PressableScale
               onPress={() => appNav.openProfile()}
               accessibilityRole="button"
-              accessibilityLabel="Open profile">
-              <Avatar name={displayName} size={32} />
-            </Pressable>
+              accessibilityLabel="Open profile"
+              style={[
+                styles.avatarWrapper,
+                useNewDesign && {
+                  borderWidth: 1.5,
+                  borderColor: isDark ? 'rgba(133, 133, 255, 0.35)' : 'rgba(99, 102, 241, 0.30)',
+                  borderRadius: 18,
+                  padding: 1,
+                },
+              ]}>
+              <Avatar name={displayName} size={30} />
+            </UI.PressableScale>
           </View>
         </View>
 
         {/* Intelligent Context & Greeting Banner */}
         <View style={styles.intelligentGreetingRow}>
           <View style={{ flex: 1, marginRight: 8 }}>
-            <AppText size={14} weight="semibold" color={theme.colors.textPrimary} numberOfLines={1}>
+            <AppText size={15} weight="bold" color={theme.colors.textPrimary} numberOfLines={1}>
               {`${greeting}, ${firstName}`}
             </AppText>
             <View style={styles.assistantStatusRow}>
@@ -281,7 +307,7 @@ export const HomeScreen: React.FC = () => {
             </View>
           </View>
 
-          <PressableScale
+          <UI.PressableScale
             onPress={() => {
               if (workspaces && workspaces.length > 0) {
                 const ws = workspaces[0];
@@ -306,11 +332,11 @@ export const HomeScreen: React.FC = () => {
             <AppText size={11.5} weight="bold" color={theme.colors.primary} style={{ marginLeft: 3 }}>
               {workspaces && workspaces.length > 0 ? 'Resume Chat' : 'New Notebook'}
             </AppText>
-          </PressableScale>
+          </UI.PressableScale>
         </View>
 
         {/* Priority Primary Action: Universal Search Bar */}
-        <PressableScale
+        <UI.PressableScale
           accessibilityRole="button"
           accessibilityLabel="Search across all documents"
           onPress={() => appNav.openSearch()}
@@ -322,24 +348,24 @@ export const HomeScreen: React.FC = () => {
             },
           ]}>
           <Icon name="magnify" size={20} color={theme.colors.primary} />
-          <AppText size={14.5} color={theme.colors.textSecondary} style={{ flex: 1, marginLeft: 10 }} numberOfLines={1}>
+          <AppText size={14} color={theme.colors.textSecondary} style={{ flex: 1, marginLeft: 10 }} numberOfLines={1}>
             {isCompact ? 'Search across sources...' : 'Search across all sources & notes...'}
           </AppText>
           <View style={[styles.searchArrowBtn, { backgroundColor: theme.colors.primary }]}>
             <Icon name="arrow-right" size={16} color={theme.colors.onPrimary} />
           </View>
-        </PressableScale>
+        </UI.PressableScale>
 
         {/* Modern Bento KPI Grid */}
         <View style={styles.metricsGrid}>
           <View style={styles.metricsRow}>
-            <PressableScale
+            <UI.PressableScale
               onPress={() => nav.navigate('Files' as never)}
               style={[
                 styles.metricBentoCard,
                 {
                   backgroundColor: theme.colors.surface,
-                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
                 },
               ]}>
               <View style={styles.metricTopRow}>
@@ -353,15 +379,15 @@ export const HomeScreen: React.FC = () => {
               <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
                 {totalSourcesCount === 1 ? 'Source' : 'Sources'}
               </AppText>
-            </PressableScale>
+            </UI.PressableScale>
 
-            <PressableScale
+            <UI.PressableScale
               onPress={() => nav.navigate('Workspaces' as never)}
               style={[
                 styles.metricBentoCard,
                 {
                   backgroundColor: theme.colors.surface,
-                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
                 },
               ]}>
               <View style={styles.metricTopRow}>
@@ -375,17 +401,17 @@ export const HomeScreen: React.FC = () => {
               <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
                 {workspacesCount === 1 ? 'Notebook' : 'Notebooks'}
               </AppText>
-            </PressableScale>
+            </UI.PressableScale>
           </View>
 
           <View style={styles.metricsRow}>
-            <PressableScale
+            <UI.PressableScale
               onPress={() => appNav.openChats()}
               style={[
                 styles.metricBentoCard,
                 {
                   backgroundColor: theme.colors.surface,
-                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
                 },
               ]}>
               <View style={styles.metricTopRow}>
@@ -399,15 +425,15 @@ export const HomeScreen: React.FC = () => {
               <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
                 {chatsCount === 1 ? 'AI Chat' : 'AI Chats'}
               </AppText>
-            </PressableScale>
+            </UI.PressableScale>
 
-            <PressableScale
+            <UI.PressableScale
               onPress={() => appNav.openVoiceNotes()}
               style={[
                 styles.metricBentoCard,
                 {
                   backgroundColor: theme.colors.surface,
-                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
                 },
               ]}>
               <View style={styles.metricTopRow}>
@@ -423,7 +449,7 @@ export const HomeScreen: React.FC = () => {
               <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
                 Voice Notes
               </AppText>
-            </PressableScale>
+            </UI.PressableScale>
           </View>
         </View>
 
@@ -435,11 +461,19 @@ export const HomeScreen: React.FC = () => {
           style={[
             styles.hero,
             {
-              borderColor: isDark ? theme.colors.outlineVariant : '#E0E7FF',
+              borderColor: isDark ? 'rgba(133, 133, 255, 0.22)' : '#E0E7FF',
             },
           ]}>
           <View style={styles.heroTopRow}>
-            <View style={[styles.heroBadgePill, { backgroundColor: isDark ? 'rgba(133, 133, 255, 0.15)' : 'rgba(99, 102, 241, 0.12)', borderColor: isDark ? 'rgba(133, 133, 255, 0.3)' : 'rgba(99, 102, 241, 0.25)', borderWidth: 1 }]}>
+            <View
+              style={[
+                styles.heroBadgePill,
+                {
+                  backgroundColor: isDark ? 'rgba(133, 133, 255, 0.15)' : 'rgba(99, 102, 241, 0.12)',
+                  borderColor: isDark ? 'rgba(133, 133, 255, 0.3)' : 'rgba(99, 102, 241, 0.25)',
+                  borderWidth: 1,
+                },
+              ]}>
               <Icon name="creation" size={11} color={theme.colors.primary} />
               <AppText size={10} weight="bold" color={theme.colors.primary}>
                 ✦ SOVEREIGN STUDIO
@@ -468,7 +502,7 @@ export const HomeScreen: React.FC = () => {
           </AppText>
 
           {/* Interactive Audio Overview / Deep Dive Player Card */}
-          <PressableScale
+          <UI.PressableScale
             onPress={() => {
               if (workspaces && workspaces.length > 0) {
                 const ws = workspaces[0];
@@ -508,10 +542,12 @@ export const HomeScreen: React.FC = () => {
                 </View>
                 <AppText size={12.5} color={theme.colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }}>
                   {totalSourcesCount > 0
-                    ? (isCompact
+                    ? isCompact
                       ? `${totalSourcesCount} ${totalSourcesCount === 1 ? 'source' : 'sources'} grounded`
-                      : `Synthesizing ${totalSourcesCount} ${totalSourcesCount === 1 ? 'source' : 'sources'} • 5-slide briefing`)
-                    : (isCompact ? 'Interactive podcast briefing' : 'Interactive podcast briefing & slides')}
+                      : `Synthesizing ${totalSourcesCount} ${totalSourcesCount === 1 ? 'source' : 'sources'} • 5-slide briefing`
+                    : isCompact
+                    ? 'Interactive podcast briefing'
+                    : 'Interactive podcast briefing & slides'}
                 </AppText>
               </View>
             </View>
@@ -525,10 +561,10 @@ export const HomeScreen: React.FC = () => {
                 barWidth={3}
               />
             </View>
-          </PressableScale>
+          </UI.PressableScale>
         </LinearGradient>
 
-        {/* Complete Feature Showcase: 6 Studio AI Supertools */}
+        {/* Complete Feature Showcase: 5 Studio AI Supertools */}
         <View style={[styles.sectionHeaderRow, { marginTop: spacing.lg }]}>
           <AppText
             variant="label"
@@ -538,22 +574,21 @@ export const HomeScreen: React.FC = () => {
             STUDIO INTELLIGENCE TOOLS
           </AppText>
           <AppText size={11} color={theme.colors.textTertiary}>
-            6 Advanced Features
+            5 Advanced Capabilities
           </AppText>
         </View>
 
         <View style={styles.toolsGrid}>
           {aiTools.map(item => (
-            <PressableScale
+            <UI.PressableScale
               key={item.key}
               onPress={item.onPress}
-              pressScale={0.96}
               containerStyle={{ width: cardWidth }}
               style={[
                 styles.toolCard,
                 {
                   backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
                 },
               ]}>
               <View style={styles.toolTopRow}>
@@ -563,18 +598,82 @@ export const HomeScreen: React.FC = () => {
                 <Icon name="chevron-right" size={18} color={theme.colors.textTertiary} />
               </View>
               <View style={{ marginTop: 10 }}>
-                <AppText size={15} weight="bold" numberOfLines={1}>
+                <AppText size={14.5} weight="bold" numberOfLines={1}>
                   {item.label}
                 </AppText>
-                <AppText size={12.5} color={theme.colors.textSecondary} numberOfLines={2} style={{ marginTop: 3, lineHeight: 17 }}>
+                <AppText size={12} color={theme.colors.textSecondary} numberOfLines={2} style={{ marginTop: 3, lineHeight: 16 }}>
                   {item.subtitle}
                 </AppText>
               </View>
-            </PressableScale>
+            </UI.PressableScale>
           ))}
         </View>
 
+        {/* Recent Conversations Shelf (Shown when sessions exist) */}
+        {recentConversations.length > 0 && (
+          <>
+            <View style={[styles.sectionHeaderRow, { marginTop: spacing.lg }]}>
+              <View style={styles.rowCentered}>
+                <AppText
+                  variant="label"
+                  color={theme.colors.textSecondary}
+                  weight="bold"
+                  style={styles.sectionTitle}>
+                  RECENT CHAT SESSIONS
+                </AppText>
+                <View
+                  style={[
+                    styles.sourceCountBadge,
+                    { backgroundColor: isDark ? 'rgba(251, 191, 36, 0.15)' : '#FFFBEB' },
+                  ]}>
+                  <AppText size={11} weight="bold" color="#FBBF24">
+                    {recentConversations.length}
+                  </AppText>
+                </View>
+              </View>
+              <Pressable onPress={() => appNav.openChats()} hitSlop={8}>
+                <AppText color={theme.colors.primary} weight="bold" size={12}>
+                  View All →
+                </AppText>
+              </Pressable>
+            </View>
 
+            <View style={{ gap: 8 }}>
+              {recentConversations.map(conv => {
+                const convId = conv.id;
+                const title = conv.title?.trim() || 'Chat Session';
+                const lastMsg = conv.lastMessage?.trim() || 'Continue exploring insights...';
+
+                return (
+                  <UI.PressableScale
+                    key={`conv_${convId}`}
+                    onPress={() => appNav.openChat('', undefined, convId)}
+                    pressScale={0.98}
+                    style={[
+                      styles.recentChatCard,
+                      {
+                        backgroundColor: theme.colors.surface,
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
+                      },
+                    ]}>
+                    <View style={[styles.recentChatIconBox, { backgroundColor: isDark ? 'rgba(251, 191, 36, 0.14)' : '#FFFBEB' }]}>
+                      <Icon name="message-text-outline" size={18} color="#FBBF24" />
+                    </View>
+                    <View style={styles.flex}>
+                      <AppText weight="bold" size={13.5} color={theme.colors.textPrimary} numberOfLines={1}>
+                        {title}
+                      </AppText>
+                      <AppText size={12} color={theme.colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }}>
+                        {lastMsg}
+                      </AppText>
+                    </View>
+                    <Icon name="arrow-right" size={16} color={theme.colors.textTertiary} />
+                  </UI.PressableScale>
+                );
+              })}
+            </View>
+          </>
+        )}
 
         {/* NotebookLM Sources Shelf */}
         <View style={[styles.sectionHeaderRow, { marginTop: spacing.lg }]}>
@@ -613,7 +712,7 @@ export const HomeScreen: React.FC = () => {
               styles.emptySourcesCard,
               {
                 backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
               },
             ]}>
             <Icon name="file-document-multiple-outline" size={36} color={theme.colors.textTertiary} />
@@ -623,7 +722,7 @@ export const HomeScreen: React.FC = () => {
             <AppText size={12} color={theme.colors.textSecondary} align="center" style={{ marginTop: 2 }}>
               Upload PDFs or notes to generate Audio Overviews and grounded AI responses.
             </AppText>
-            <PressableScale
+            <UI.PressableScale
               onPress={() => nav.navigate('Files' as never)}
               style={[
                 styles.emptyActionBtn,
@@ -635,7 +734,7 @@ export const HomeScreen: React.FC = () => {
               <AppText size={12} weight="bold" color={theme.colors.onPrimary} style={{ marginLeft: 4 }}>
                 Add First Source
               </AppText>
-            </PressableScale>
+            </UI.PressableScale>
           </Card>
         ) : (
           <View style={{ gap: 8 }}>
@@ -645,7 +744,7 @@ export const HomeScreen: React.FC = () => {
               const sourceIndex = index + 1;
 
               return (
-                <PressableScale
+                <UI.PressableScale
                   key={docId}
                   onPress={() =>
                     appNav.openDocumentViewer({
@@ -658,7 +757,7 @@ export const HomeScreen: React.FC = () => {
                     styles.sourceCard,
                     {
                       backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.border,
+                      borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
                     },
                   ]}>
                   {/* NotebookLM Source Citation Badge [1] */}
@@ -667,7 +766,7 @@ export const HomeScreen: React.FC = () => {
                       styles.sourceIndexBadge,
                       {
                         backgroundColor: isDark ? '#18181B' : '#F1F5F9',
-                        borderColor: theme.colors.border,
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : theme.colors.border,
                       },
                     ]}>
                     <AppText size={11} weight="bold" color={theme.colors.textSecondary}>
@@ -716,15 +815,21 @@ export const HomeScreen: React.FC = () => {
                       Ask
                     </AppText>
                   </Pressable>
-                </PressableScale>
+                </UI.PressableScale>
               );
             })}
           </View>
         )}
-
-
       </Screen>
     </View>
+  );
+};
+
+export const HomeScreen: React.FC = () => {
+  return (
+    <UI.ErrorBoundary name="HomeScreen">
+      <HomeScreenContent />
+    </UI.ErrorBoundary>
   );
 };
 
@@ -743,6 +848,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  avatarWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerText: {
     flex: 1,
@@ -768,11 +877,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     flexWrap: 'nowrap',
-  },
-  headerLogoImage: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
   },
   studioBadgePill: {
     paddingHorizontal: 6,
@@ -912,26 +1016,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     flexShrink: 0,
   },
-  heroSearch: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    marginTop: spacing.md,
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-  },
-  heroChip: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -945,6 +1029,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: radius.full,
+  },
+  recentChatCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    gap: spacing.sm,
+  },
+  recentChatIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   emptyActionBtn: {
     flexDirection: 'row',
@@ -1023,11 +1123,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  toolBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radius.full,
   },
   flex: { flex: 1, minWidth: 0 },
   intelligentGreetingRow: {
