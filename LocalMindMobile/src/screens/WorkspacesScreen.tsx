@@ -54,8 +54,10 @@ import { FileRepository } from '../services/localDb';
 import { pickDocuments, copyToUploads } from '../services/fileService';
 import { DocumentApi } from '../api';
 import { queryKeys } from '../constants/queryKeys';
+import * as UI from '../components/ui';
+import { useSettingsStore } from '../store/settingsStore';
 
-export const WorkspacesScreen: React.FC = () => {
+const WorkspacesScreenContent: React.FC = () => {
   const theme = useTheme();
   const appNav = useAppNavigation();
   const insets = useSafeAreaInsets();
@@ -948,6 +950,14 @@ export const WorkspacesScreen: React.FC = () => {
         onCancel={() => setPendingDelete(null)}
       />
     </Screen>
+  );
+};
+
+export const WorkspacesScreen: React.FC = () => {
+  return (
+    <UI.ErrorBoundary name="WorkspacesScreen">
+      <WorkspacesScreenContent />
+    </UI.ErrorBoundary>
   );
 };
 

@@ -68,6 +68,8 @@ import { showLocalNotification } from '../services/notificationService';
 import { speechService } from '../services/speech';
 
 import { speakText, stopSpeaking } from '../services/tts';
+import * as UI from '../components/ui';
+import { useSettingsStore } from '../store/settingsStore';
 import { AudioChatModal } from '../components/AudioChatModal';
 import { radius } from '../theme/spacing';
 import { VoiceApi } from '../api';
@@ -92,7 +94,7 @@ const uid = () => `w_${Date.now()}_${seq++}`;
 
 
 
-export const WorkspaceChatScreen: React.FC = () => {
+const WorkspaceChatScreenContent: React.FC = () => {
 
   const theme = useTheme();
 
@@ -2368,7 +2370,13 @@ export const WorkspaceChatScreen: React.FC = () => {
   );
 };
 
-
+export const WorkspaceChatScreen: React.FC = () => {
+  return (
+    <UI.ErrorBoundary name="WorkspaceChatScreen">
+      <WorkspaceChatScreenContent />
+    </UI.ErrorBoundary>
+  );
+};
 
 const styles = StyleSheet.create({
   quickStudioShelf: {

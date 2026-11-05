@@ -11,6 +11,7 @@ import { WelcomeScreen } from '../src/screens/WelcomeScreen';
 import { OnboardingScreen } from '../src/screens/OnboardingScreen';
 import { ChatScreen } from '../src/screens/ChatScreen';
 import { ChatsScreen } from '../src/screens/ChatsScreen';
+import { WorkspaceChatScreen } from '../src/screens/WorkspaceChatScreen';
 import { useSettingsStore } from '../src/store/settingsStore';
 
 
@@ -152,6 +153,11 @@ describe('Screen Feature Render Tests', () => {
 
   it('renders ChatScreen without crashing', () => {
     const tree = renderWithClient(<ChatScreen />);
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders WorkspaceChatScreen without crashing', () => {
+    const tree = renderWithClient(<WorkspaceChatScreen />);
     expect(tree.toJSON()).toBeTruthy();
   });
 });
