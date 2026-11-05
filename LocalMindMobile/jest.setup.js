@@ -152,15 +152,34 @@ jest.mock('@react-native-community/netinfo', () => ({
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react');
   const inset = { top: 0, right: 0, bottom: 0, left: 0 };
+  const SafeAreaInsetsContext = React.createContext(inset);
   return {
     SafeAreaProvider: ({ children }: any) => children,
     SafeAreaConsumer: ({ children }: any) => children(inset),
+    SafeAreaInsetsContext,
     SafeAreaView: ({ children }: any) => children,
     useSafeAreaInsets: () => inset,
     useSafeAreaFrame: () => ({ x: 0, y: 0, width: 390, height: 844 }),
     initialWindowMetrics: { insets: inset, frame: { x: 0, y: 0, width: 390, height: 844 } },
   };
 });
+
+jest.mock('@react-native-voice/voice', () => ({
+  onSpeechStart: jest.fn(),
+  onSpeechRecognized: jest.fn(),
+  onSpeechEnd: jest.fn(),
+  onSpeechError: jest.fn(),
+  onSpeechResults: jest.fn(),
+  onSpeechPartialResults: jest.fn(),
+  start: jest.fn(() => Promise.resolve()),
+  stop: jest.fn(() => Promise.resolve()),
+  cancel: jest.fn(() => Promise.resolve()),
+  destroy: jest.fn(() => Promise.resolve()),
+  removeAllListeners: jest.fn(),
+  isAvailable: jest.fn(() => Promise.resolve(true)),
+  isRecognizing: jest.fn(() => Promise.resolve(false)),
+}));
+
 
 
 

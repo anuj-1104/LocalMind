@@ -22,6 +22,7 @@ export const AuthNavigator: React.FC = () => {
       screenOptions={{
         headerShown: false,
         animation: 'slide_from_right',
+        animationDuration: 250,
         contentStyle: { backgroundColor: theme.dark ? '#12101E' : theme.colors.background },
       }}>
       <Stack.Screen name="Onboarding" component={OnboardingScreen} />

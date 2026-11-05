@@ -2,6 +2,12 @@
  * CustomDrawerContent — Complete feature showcase & navigation drawer.
  * Organizes all core knowledge, studio AI tools, and system preferences
  * with user profile header, live telemetry badges, and theme toggle.
+ * Redesigned with:
+ * - Tactile spring interactions via PressableScale
+ * - Obsidian/Studio layered surfaces with borderSubtle
+ * - Live glowing telemetry status badge
+ * - Safe data access defaults (crash-proof)
+ * - useNewDesign feature-flagged styling
  */
 import React from 'react';
 import {
@@ -14,6 +20,7 @@ import type { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { Avatar } from './Avatar';
+import { PressableScale } from './ui/PressableScale';
 import { useTheme } from '../theme/useTheme';
 import { useThemeStore } from '../store/themeStore';
 import { useAuthStore } from '../store/authStore';
@@ -46,6 +53,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
   const { data: workspaces } = useWorkspaces();
   const { data: conversations } = useLocalConversations();
   const connectionStatus = useSettingsStore(s => s.connectionStatus);
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
 
   const displayName = localUser?.name || me?.full_name || me?.name || user?.name || 'LocalMind Explorer';
   const email = localUser?.email || me?.email || user?.email || 'offline@localmind.ai';
@@ -193,7 +201,6 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
       screen: 'Profile',
       iconColor: theme.colors.primary,
     },
-
     {
       id: 'sys_server',
       label: 'Connection Setup',
@@ -206,64 +213,113 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
     },
   ];
 
-  const renderDrawerRow = (item: DrawerItemConfig) => (
-    <Pressable
-      key={item.id}
-      accessibilityRole="button"
-      accessibilityLabel={item.label}
-      accessibilityHint={item.subtitle}
-      onPress={() => {
-        hapticFeedback.lightTick();
-        navigateTo(item.screen, item.params);
-      }}
-      android_ripple={tokens.ripple(isDark, false)}
-      style={({ pressed }) => [
-        styles.navItem,
-        {
-          backgroundColor: pressed
-            ? isDark
-              ? 'rgba(255,255,255,0.06)'
-              : 'rgba(0,0,0,0.05)'
-            : 'transparent',
-        },
-      ]}>
-      <View
-        style={[
-          styles.navIconBox,
-          { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : `${item.iconColor || theme.colors.primary}18` },
-        ]}>
-        <Icon
-          name={item.icon}
-          size={18}
-          color={isDark ? theme.colors.textPrimary : (item.iconColor || theme.colors.primary)}
-        />
-      </View>
-      <View style={styles.navTextCol}>
-        <AppText size={13} weight="bold" numberOfLines={1}>
-          {item.label}
-        </AppText>
-        <AppText size={11} color={theme.colors.textSecondary} numberOfLines={1}>
-          {item.subtitle}
-        </AppText>
-      </View>
-      {item.badge ? (
+  const renderDrawerRow = (item: DrawerItemConfig) => {
+    const rowContent = (
+      <>
         <View
           style={[
-            styles.navBadge,
-            { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : `${item.badgeColor || theme.colors.primary}20` },
+            styles.navIconBox,
+            {
+              backgroundColor: isDark
+                ? 'rgba(255, 255, 255, 0.06)'
+                : `${item.iconColor || theme.colors.primary}18`,
+              borderColor: useNewDesign && isDark ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+              borderWidth: useNewDesign && isDark ? 1 : 0,
+            },
           ]}>
-          <AppText
-            size={10}
-            weight="bold"
-            color={isDark ? theme.colors.textPrimary : (item.badgeColor || theme.colors.primary)}>
-            {item.badge}
+          <Icon
+            name={item.icon}
+            size={18}
+            color={isDark ? theme.colors.textPrimary : (item.iconColor || theme.colors.primary)}
+          />
+        </View>
+        <View style={styles.navTextCol}>
+          <AppText size={13} weight="bold" numberOfLines={1}>
+            {item.label}
+          </AppText>
+          <AppText size={11} color={theme.colors.textSecondary} numberOfLines={1}>
+            {item.subtitle}
           </AppText>
         </View>
-      ) : (
-        <Icon name="chevron-right" size={16} color={theme.colors.textTertiary} />
-      )}
-    </Pressable>
-  );
+        {item.badge ? (
+          <View
+            style={[
+              styles.navBadge,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : `${item.badgeColor || theme.colors.primary}20`,
+                borderColor: useNewDesign && isDark ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+                borderWidth: useNewDesign && isDark ? 1 : 0,
+              },
+            ]}>
+            <AppText
+              size={10}
+              weight="bold"
+              color={isDark ? theme.colors.textPrimary : (item.badgeColor || theme.colors.primary)}>
+              {item.badge}
+            </AppText>
+          </View>
+        ) : (
+          <Icon name="chevron-right" size={16} color={theme.colors.textTertiary} />
+        )}
+      </>
+    );
+
+    if (useNewDesign) {
+      return (
+        <PressableScale
+          key={item.id}
+          accessibilityRole="button"
+          accessibilityLabel={item.label}
+          accessibilityHint={item.subtitle}
+          onPress={() => {
+            navigateTo(item.screen, item.params);
+          }}
+          pressScale={0.98}
+          style={styles.navItem}>
+          {rowContent}
+        </PressableScale>
+      );
+    }
+
+    return (
+      <Pressable
+        key={item.id}
+        accessibilityRole="button"
+        accessibilityLabel={item.label}
+        accessibilityHint={item.subtitle}
+        onPress={() => {
+          hapticFeedback.lightTick();
+          navigateTo(item.screen, item.params);
+        }}
+        android_ripple={tokens.ripple(isDark, false)}
+        style={({ pressed }) => [
+          styles.navItem,
+          {
+            backgroundColor: pressed
+              ? isDark
+                ? 'rgba(255,255,255,0.06)'
+                : 'rgba(0,0,0,0.05)'
+              : 'transparent',
+          },
+        ]}>
+        {rowContent}
+      </Pressable>
+    );
+  };
+
+  const headerBg = useNewDesign
+    ? isDark
+      ? '#10111A'
+      : '#F8FAFC'
+    : isDark
+      ? theme.colors.surface
+      : theme.colors.surfaceVariant;
+
+  const headerBorder = useNewDesign
+    ? theme.colors.borderSubtle
+    : theme.colors.divider;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -272,14 +328,15 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
         style={[
           styles.header,
           {
-            backgroundColor: isDark ? theme.colors.surface : theme.colors.surfaceVariant,
-            borderBottomColor: theme.colors.divider,
+            backgroundColor: headerBg,
+            borderBottomColor: headerBorder,
           },
         ]}>
         <View style={styles.headerTopRow}>
-          <Pressable
+          <PressableScale
             onPress={() => props.navigation.closeDrawer()}
             hitSlop={10}
+            pressScale={0.92}
             style={[
               styles.closeBtn,
               { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' },
@@ -287,15 +344,26 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
             accessibilityRole="button"
             accessibilityLabel="Close navigation drawer">
             <Icon name="close" size={18} color={theme.colors.textPrimary} />
-          </Pressable>
+          </PressableScale>
         </View>
 
-        <Pressable
+        {/* User Info Block */}
+        <PressableScale
           onPress={() => navigateTo('Profile')}
-          style={[styles.userInfoBlock, { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }]}
+          pressScale={0.98}
+          style={[
+            styles.userInfoBlock,
+            useNewDesign && {
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#FFFFFF',
+              borderColor: theme.colors.borderSubtle,
+              borderWidth: 1,
+              padding: spacing.sm + 2,
+              borderRadius: radius.lg,
+            },
+          ]}
           accessibilityRole="button"
           accessibilityLabel="Open profile">
-          <Avatar name={displayName} size={36} />
+          <Avatar name={displayName} size={38} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <AppText weight="bold" size={14} numberOfLines={1}>
               {displayName}
@@ -305,31 +373,40 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
             </AppText>
           </View>
           <Icon name="chevron-right" size={16} color={theme.colors.textTertiary} />
-        </Pressable>
+        </PressableScale>
 
         {/* Telemetry Pill */}
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Connection status: ${isConnected ? 'Localmind Ready' : 'Air-Gapped Offline'}`}
           onPress={() => navigateTo('ServerConnection')}
+          pressScale={0.98}
           style={[
             styles.telemetryPill,
             {
-              backgroundColor: isDark ? theme.colors.surfaceElevated : '#FFFFFF',
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E0E7FF',
+              backgroundColor: isDark ? (useNewDesign ? 'rgba(255, 255, 255, 0.04)' : theme.colors.surfaceElevated) : '#FFFFFF',
+              borderColor: isConnected
+                ? isDark
+                  ? 'rgba(16, 185, 129, 0.25)'
+                  : 'rgba(16, 185, 129, 0.35)'
+                : isDark
+                  ? 'rgba(245, 158, 11, 0.25)'
+                  : 'rgba(245, 158, 11, 0.35)',
             },
           ]}>
           <View
             style={[
               styles.statusDot,
-              { backgroundColor: isConnected ? '#10B981' : '#F59E0B' },
+              {
+                backgroundColor: isConnected ? '#10B981' : '#F59E0B',
+              },
             ]}
           />
           <AppText size={11} weight="medium" style={styles.flex} numberOfLines={1}>
             {isConnected ? 'Localmind • Ready' : 'Air-Gapped Offline Mode'}
           </AppText>
           <Icon name="chevron-right" size={14} color={theme.colors.textTertiary} />
-        </Pressable>
+        </PressableScale>
       </View>
 
       {/* Navigation Groups List */}
@@ -338,7 +415,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
         showsVerticalScrollIndicator={false}>
         {/* Group 1: Core Knowledge */}
         <View style={styles.groupHeader}>
-          <AppText size={11} weight="bold" color={theme.colors.textTertiary}>
+          <AppText size={11} weight="bold" color={theme.colors.textTertiary} style={styles.groupHeaderText}>
             CORE KNOWLEDGE
           </AppText>
         </View>
@@ -347,7 +424,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
         {/* Group 2: AI Studio Tools */}
         <View style={[styles.groupHeader, { marginTop: spacing.md }]}>
           <View style={styles.groupHeaderRow}>
-            <AppText size={11} weight="bold" color={theme.colors.primary}>
+            <AppText size={11} weight="bold" color={theme.colors.primary} style={styles.groupHeaderText}>
               STUDIO AI TOOLS
             </AppText>
             <View
@@ -356,7 +433,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
                 { backgroundColor: `${theme.colors.primary}15` },
               ]}>
               <AppText size={9} weight="bold" color={theme.colors.primary}>
-                6 FEATURES
+                5 TOOLS
               </AppText>
             </View>
           </View>
@@ -365,7 +442,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
 
         {/* Group 3: System & Hardware */}
         <View style={[styles.groupHeader, { marginTop: spacing.md }]}>
-          <AppText size={11} weight="bold" color={theme.colors.textTertiary}>
+          <AppText size={11} weight="bold" color={theme.colors.textTertiary} style={styles.groupHeaderText}>
             PREFERENCES & HARDWARE
           </AppText>
         </View>
@@ -377,17 +454,24 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
         style={[
           styles.footer,
           {
-            backgroundColor: isDark ? theme.colors.surface : '#F8FAFC',
-            borderTopColor: theme.colors.divider,
+            backgroundColor: useNewDesign
+              ? isDark
+                ? '#10111A'
+                : '#F8FAFC'
+              : isDark
+                ? theme.colors.surface
+                : '#F8FAFC',
+            borderTopColor: useNewDesign ? theme.colors.borderSubtle : theme.colors.divider,
           },
         ]}>
         {/* Theme Toggle Button */}
-        <Pressable
+        <PressableScale
           onPress={() => setPreference(isDark ? 'light' : 'dark')}
+          pressScale={0.97}
           style={[
             styles.themeToggleRow,
             {
-              backgroundColor: isDark ? theme.colors.surfaceElevated : '#FFFFFF',
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : '#FFFFFF',
               borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0',
             },
           ]}>
@@ -410,7 +494,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
               {isDark ? 'DARK' : 'LIGHT'}
             </AppText>
           </View>
-        </Pressable>
+        </PressableScale>
 
         <View style={styles.footerBrandRow}>
           <AppText size={11} weight="bold" color={theme.colors.textTertiary}>
@@ -447,7 +531,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   userInfoBlock: {
-    marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 12,
   },
   telemetryPill: {
     flexDirection: 'row',
@@ -472,6 +559,9 @@ const styles = StyleSheet.create({
   groupHeader: {
     paddingHorizontal: 8,
     paddingVertical: 6,
+  },
+  groupHeaderText: {
+    letterSpacing: 0.6,
   },
   groupHeaderRow: {
     flexDirection: 'row',

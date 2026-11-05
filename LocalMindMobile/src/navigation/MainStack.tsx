@@ -16,6 +16,8 @@ import {SlidesScreen} from '../screens/SlidesScreen';
 import {WelcomeScreen} from '../screens/WelcomeScreen';
 import {AdminScreen} from '../screens/AdminScreen';
 import {useTheme} from '../theme/useTheme';
+import {fontFamily} from '../theme/typography';
+import {useSettingsStore} from '../store/settingsStore';
 
 export type MainStackParamList = {
   MainTabs: undefined;
@@ -38,11 +40,22 @@ const Stack = createNativeStackNavigator<MainStackParamList>();
 
 export const MainStackNavigator: React.FC = () => {
   const theme = useTheme();
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
+
+  const headerBg = useNewDesign
+    ? theme.dark
+      ? '#0E0F18'
+      : theme.colors.surface
+    : theme.colors.surface;
+
   return (
     <Stack.Navigator
       screenOptions={{
         headerShown: true,
-        headerStyle: {backgroundColor: theme.colors.surface},
+        animation: 'slide_from_right',
+        animationDuration: 250,
+        headerStyle: {backgroundColor: headerBg},
+        headerTitleStyle: {fontFamily: fontFamily.semibold, fontSize: 17},
         headerTintColor: theme.colors.textPrimary,
         headerShadowVisible: false,
         headerBackTitleVisible: false,

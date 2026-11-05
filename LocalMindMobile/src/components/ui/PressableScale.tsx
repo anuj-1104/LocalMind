@@ -1,18 +1,17 @@
 /**
- * LocalMind AI — PressableScale UI Primitive.
- * UI-thread spring physics powered by react-native-reanimated 3 worklets.
- * Features:
- * - 0.96 scale spring on touch down with zero JS-thread lag
+ * LocalMind AI — Modern PressableScale Primitive.
+ * Reanimated 3 UI-thread worklet button wrapper with:
+ * - Spring scale 0.96 on press
  * - Light haptic tick via hapticService
- * - Reduced-motion adaptation via useMotion() hook
- * - Android Material ripple support
+ * - Respects OS Reduce Motion automatically via useMotion
+ * - Full Android ripple and accessibility support
  */
 import React, { useCallback } from 'react';
 import {
   Platform,
   Pressable,
-  StyleProp,
-  ViewStyle,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -21,6 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useMotion } from '../../hooks/useMotion';
 import { tokens } from '../../theme/tokens';
+import { motion } from '../../theme/motion';
 import { hapticFeedback } from '../../services/hapticService';
 
 export interface PressableScaleProps {
@@ -36,12 +36,13 @@ export interface PressableScaleProps {
   accessibilityLabel?: string;
   accessibilityState?: any;
   accessibilityHint?: string;
-  /** Scale at full press (default 0.96). */
+  /** Active pressed scale target (default 0.96). */
   pressScale?: number;
-  hitSlop?: any;
+  /** Touch hit slop in pixels. */
+  hitSlop?: number | { top?: number; bottom?: number; left?: number; right?: number };
   /** Enable haptic tick on press (default true). */
   haptic?: boolean;
-  /** Enable Android ripple (default true). */
+  /** Enable native Android ripple behind children (default true). */
   enableRipple?: boolean;
 }
 
@@ -63,24 +64,29 @@ export const PressableScale: React.FC<PressableScaleProps> = ({
   haptic = true,
   enableRipple = true,
 }) => {
-  const { isReducedMotion, getSpring } = useMotion();
+  const { isReducedMotion } = useMotion();
   const pressed = useSharedValue(0);
 
+  const springConfig = isReducedMotion
+    ? { damping: 30, stiffness: 300, mass: 1 }
+    : motion.spring.snappy;
+
   const animStyle = useAnimatedStyle(() => {
+    'worklet';
     if (isReducedMotion) {
       return {
-        opacity: withSpring(pressed.value ? 0.8 : 1, getSpring('snappy')),
+        opacity: withSpring(pressed.value ? 0.8 : 1, springConfig),
       };
     }
     return {
       transform: [
         {
-          scale: withSpring(pressed.value ? pressScale : 1, getSpring('snappy')),
+          scale: withSpring(pressed.value ? pressScale : 1, springConfig),
         },
       ],
-      opacity: withSpring(pressed.value ? 0.92 : 1, getSpring('snappy')),
+      opacity: withSpring(pressed.value ? 0.92 : 1, springConfig),
     };
-  });
+  }, [isReducedMotion, pressScale]);
 
   const handlePressIn = useCallback(() => {
     if (disabled) return;

@@ -42,8 +42,8 @@ export function useAppNavigation() {
     }
   };
 
-  const stack: any = navigation.getParent() ?? navigation;
-  const root: any = stack.getParent() ?? stack;
+  const stack: any = (typeof navigation?.getParent === 'function' ? navigation.getParent() : undefined) ?? navigation;
+  const root: any = (typeof stack?.getParent === 'function' ? stack.getParent() : undefined) ?? stack;
 
   return {
     /** Push the full-screen AI Chat with an optional initial prompt, auto-send, or voice start. */
