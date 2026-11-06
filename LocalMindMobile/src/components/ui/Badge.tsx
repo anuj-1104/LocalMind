@@ -72,6 +72,8 @@ export const Badge: React.FC<BadgeProps> = ({
 
   return (
     <View
+      accessibilityRole="text"
+      accessibilityLabel={label}
       style={[
         styles.badge,
         {
