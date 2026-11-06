@@ -9,6 +9,8 @@ import {Button} from '../components/Button';
 import {Badge} from '../components/Misc';
 import {Icon} from '../components/Icon';
 import {ErrorState, LoadingView} from '../components/States';
+import * as UI from '../components/ui';
+import {useSettingsStore} from '../store/settingsStore';
 import {
   useModels,
   useDiagnostics,
@@ -24,6 +26,7 @@ import type {ModelInfo, SnapshotInfo, SubsystemDiagnostic} from '../types/api-mo
 export const AdminScreen: React.FC = () => {
   const navigation = useNavigation();
   const theme = useTheme();
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
   const {data: models} = useModels();
   const {
     data: diagnostics,
@@ -37,6 +40,11 @@ export const AdminScreen: React.FC = () => {
   const pullModel = usePullModel();
   const optimize = useOptimizeVectorIndex();
 
+  const PressableComp: any = useNewDesign ? UI.PressableScale : Pressable;
+  const CardComp: any = useNewDesign ? UI.Card : Card;
+  const ButtonComp: any = useNewDesign ? UI.Button : Button;
+  const BadgeComp: any = useNewDesign ? UI.Badge : Badge;
+
   if (dLoading) return <LoadingView />;
   if (dError) {
     const rawMsg = String((dErrorObj as any)?.message || '');
@@ -46,145 +54,165 @@ export const AdminScreen: React.FC = () => {
       : 'Could not connect to backend server. Please check connection in Settings.';
 
     return (
-      <Screen contentContainerStyle={styles.container}>
-        <ErrorState
-          message={msg}
-          onRetry={() => {
-            void dRefetch();
-          }}
-        />
-      </Screen>
+      <UI.ErrorBoundary name="AdminScreen">
+        <Screen contentContainerStyle={styles.container}>
+          <ErrorState
+            message={msg}
+            onRetry={() => {
+              void dRefetch();
+            }}
+          />
+        </Screen>
+      </UI.ErrorBoundary>
     );
   }
 
   return (
-    <Screen scroll contentContainerStyle={styles.container}>
-      <View style={styles.topHeaderBar}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          hitSlop={10}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back">
-          <Icon name="arrow-left" size={20} color={theme.colors.textPrimary} />
-        </Pressable>
-        <AppText variant="subtitle" weight="bold" color={theme.colors.textPrimary} style={{marginLeft: 12}}>
-          Admin & Diagnostics
-        </AppText>
-      </View>
-      <Card elevated bordered style={styles.heroCard}>
-        <View style={[styles.heroIcon, {backgroundColor: theme.colors.primaryContainer}]}>
-          <Icon name="server-network" size={32} color={theme.colors.primary} />
+    <UI.ErrorBoundary name="AdminScreen">
+      <Screen scroll contentContainerStyle={styles.container}>
+        <View style={styles.topHeaderBar}>
+          <PressableComp
+            onPress={() => navigation.goBack()}
+            hitSlop={10}
+            style={styles.backBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Go back">
+            <Icon name="arrow-left" size={20} color={theme.colors.textPrimary} />
+          </PressableComp>
+          <AppText variant="subtitle" weight="bold" color={theme.colors.textPrimary} style={{marginLeft: 12}}>
+            Admin & Diagnostics
+          </AppText>
         </View>
-        <AppText variant="title" weight="bold" align="center">
-          Admin & Server Health
-        </AppText>
-        <AppText size={13} color={theme.colors.textSecondary} align="center">
-          Monitor local inference engines, vector index performance, and latency metrics.
-        </AppText>
-      </Card>
 
-      <AppText variant="label" weight="bold" color={theme.colors.textSecondary} style={styles.section}>
-        SYSTEM DIAGNOSTICS
-      </AppText>
-      {diagnostics ? (
-        <Card elevated bordered padding style={styles.card}>
-          <View style={styles.metricRow}>
-            <AppText weight="bold" style={styles.flex}>
-              Overall Server Status
-            </AppText>
-            <Badge
-              label={diagnostics.overall_status.toUpperCase()}
-              tone={diagnostics.overall_status === 'healthy' ? 'success' : 'warning'}
-            />
+        <CardComp
+          elevated
+          bordered
+          style={[styles.heroCard, useNewDesign && {borderColor: theme.colors.outlineVariant}]}>
+          <View style={[styles.heroIcon, {backgroundColor: theme.colors.primaryContainer}]}>
+            <Icon name="server-network" size={32} color={theme.colors.primary} />
           </View>
-          {diagnostics.subsystems?.map((s: SubsystemDiagnostic, i: number) => (
-            <View key={i} style={styles.metricRow}>
-              <AppText size={13} style={styles.flex}>
-                {s.name}{' '}
-                <AppText size={11} color={theme.colors.textTertiary}>
-                  ({Math.round(s.latency_ms)}ms)
-                </AppText>
+          <AppText variant="title" weight="bold" align="center">
+            Admin & Server Health
+          </AppText>
+          <AppText size={13} color={theme.colors.textSecondary} align="center">
+            Monitor local inference engines, vector index performance, and latency metrics.
+          </AppText>
+        </CardComp>
+
+        <AppText variant="label" weight="bold" color={theme.colors.textSecondary} style={styles.section}>
+          SYSTEM DIAGNOSTICS
+        </AppText>
+        {diagnostics ? (
+          <CardComp
+            elevated
+            bordered
+            padding
+            style={[styles.card, useNewDesign && {borderColor: theme.colors.outlineVariant}]}>
+            <View style={styles.metricRow}>
+              <AppText weight="bold" style={styles.flex}>
+                Overall Server Status
               </AppText>
-              <Badge
-                label={s.status.toUpperCase()}
-                tone={
-                  s.status === 'healthy'
-                    ? 'success'
-                    : s.status === 'degraded'
-                      ? 'warning'
-                      : 'error'
-                }
+              <BadgeComp
+                label={diagnostics.overall_status.toUpperCase()}
+                tone={diagnostics.overall_status === 'healthy' ? 'success' : 'warning'}
               />
             </View>
-          ))}
-        </Card>
-      ) : null}
-
-      <AppText variant="label" weight="bold" color={theme.colors.textSecondary} style={styles.section}>
-        INSTALLED NEURAL ENGINES
-      </AppText>
-      <Card elevated bordered padding style={styles.card}>
-        {models?.installed_models?.length ? (
-          models.installed_models.map((m: ModelInfo, i: number) => (
-            <View key={i} style={styles.metricRow}>
-              <View style={styles.flex}>
-                <AppText weight="bold" size={14}>
-                  {m.name.includes('qwen') ? 'LocalMind Core Neural SLM' : 'Sovereign Neural Engine'}
+            {diagnostics.subsystems?.map((s: SubsystemDiagnostic, i: number) => (
+              <View key={i} style={styles.metricRow}>
+                <AppText size={13} style={styles.flex}>
+                  {s.name}{' '}
+                  <AppText size={11} color={theme.colors.textTertiary}>
+                    ({Math.round(s.latency_ms)}ms)
+                  </AppText>
                 </AppText>
-                <AppText size={11} color={theme.colors.textTertiary}>
-                  {m.parameter_size} • {m.quantization_level} • {m.size_gb}GB
-                </AppText>
+                <BadgeComp
+                  label={s.status.toUpperCase()}
+                  tone={
+                    s.status === 'healthy'
+                      ? 'success'
+                      : s.status === 'degraded'
+                        ? 'warning'
+                        : 'error'
+                  }
+                />
               </View>
-              <Button
-                title="Pull"
-                variant="tonal"
-                size="sm"
-                fullWidth={false}
-                onPress={() => void pullModel.mutateAsync(m.name)}
-                loading={pullModel.isPending}
-              />
-            </View>
-          ))
-        ) : (
-          <AppText color={theme.colors.textSecondary} size={13}>
-            No models installed yet.
-          </AppText>
-        )}
-      </Card>
+            ))}
+          </CardComp>
+        ) : null}
 
-      <AppText variant="label" weight="bold" color={theme.colors.textSecondary} style={styles.section}>
-        SYSTEM SNAPSHOTS
-      </AppText>
-      <Card elevated bordered padding style={styles.card}>
-        <Button
-          title="Create Snapshot"
-          variant="tonal"
-          onPress={() => void createSnapshot.mutateAsync()}
-          loading={createSnapshot.isPending}
-        />
-        {snapshots?.length ? (
-          snapshots.slice(0, 3).map((s: SnapshotInfo, i: number) => (
-            <AppText key={i} size={12} color={theme.colors.textSecondary} style={{marginTop: 8}}>
-              • {s.snapshot_id} ({s.total_documents} docs, {s.vector_chunks} chunks)
+        <AppText variant="label" weight="bold" color={theme.colors.textSecondary} style={styles.section}>
+          INSTALLED NEURAL ENGINES
+        </AppText>
+        <CardComp
+          elevated
+          bordered
+          padding
+          style={[styles.card, useNewDesign && {borderColor: theme.colors.outlineVariant}]}>
+          {models?.installed_models?.length ? (
+            models.installed_models.map((m: ModelInfo, i: number) => (
+              <View key={i} style={styles.metricRow}>
+                <View style={styles.flex}>
+                  <AppText weight="bold" size={14}>
+                    {m.name.includes('qwen') ? 'LocalMind Core Neural SLM' : 'Sovereign Neural Engine'}
+                  </AppText>
+                  <AppText size={11} color={theme.colors.textTertiary}>
+                    {m.parameter_size} • {m.quantization_level} • {m.size_gb}GB
+                  </AppText>
+                </View>
+                <ButtonComp
+                  title="Pull"
+                  variant="tonal"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => void pullModel.mutateAsync(m.name)}
+                  loading={pullModel.isPending}
+                />
+              </View>
+            ))
+          ) : (
+            <AppText color={theme.colors.textSecondary} size={13}>
+              No models installed yet.
             </AppText>
-          ))
-        ) : (
-          <AppText size={12} color={theme.colors.textTertiary} style={{marginTop: 8}}>
-            No snapshots created yet.
-          </AppText>
-        )}
-      </Card>
+          )}
+        </CardComp>
 
-      <View style={{marginTop: spacing.xl}}>
-        <Button
-          title="Optimize Vector Index (FAISS/Chroma)"
-          variant="outlined"
-          onPress={() => void optimize.mutateAsync()}
-          loading={optimize.isPending}
-        />
-      </View>
-    </Screen>
+        <AppText variant="label" weight="bold" color={theme.colors.textSecondary} style={styles.section}>
+          SYSTEM SNAPSHOTS
+        </AppText>
+        <CardComp
+          elevated
+          bordered
+          padding
+          style={[styles.card, useNewDesign && {borderColor: theme.colors.outlineVariant}]}>
+          <ButtonComp
+            title="Create Snapshot"
+            variant="tonal"
+            onPress={() => void createSnapshot.mutateAsync()}
+            loading={createSnapshot.isPending}
+          />
+          {snapshots?.length ? (
+            snapshots.slice(0, 3).map((s: SnapshotInfo, i: number) => (
+              <AppText key={i} size={12} color={theme.colors.textSecondary} style={{marginTop: 8}}>
+                • {s.snapshot_id} ({s.total_documents} docs, {s.vector_chunks} chunks)
+              </AppText>
+            ))
+          ) : (
+            <AppText size={12} color={theme.colors.textTertiary} style={{marginTop: 8}}>
+              No snapshots created yet.
+            </AppText>
+          )}
+        </CardComp>
+
+        <View style={{marginTop: spacing.xl}}>
+          <ButtonComp
+            title="Optimize Vector Index (FAISS/Chroma)"
+            variant="outlined"
+            onPress={() => void optimize.mutateAsync()}
+            loading={optimize.isPending}
+          />
+        </View>
+      </Screen>
+    </UI.ErrorBoundary>
   );
 };
 

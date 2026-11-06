@@ -26,6 +26,7 @@ import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/Misc';
 import { SpeedSlider, speedDescriptor } from '../components/SpeedSlider';
 import { PressableScale } from '../components/Premium';
+import * as UI from '../components/ui';
 import { AuthApi } from '../api';
 import { useAuthStore } from '../store/authStore';
 import { useThemeStore } from '../store/themeStore';
@@ -82,6 +83,9 @@ export const ProfileScreen: React.FC = () => {
   const setTtsSpeed = useSettingsStore(s => s.setTtsSpeed);
   const hapticsEnabled = useSettingsStore(s => s.hapticsEnabled);
   const setHapticsEnabled = useSettingsStore(s => s.setHapticsEnabled);
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
+  const PressableComp: any = useNewDesign ? UI.PressableScale : Pressable;
+  const ButtonComp: any = useNewDesign ? UI.Button : Button;
 
   // Stop the TTS voice preview when the user leaves the Profile screen.
   useFocusEffect(
@@ -267,54 +271,55 @@ export const ProfileScreen: React.FC = () => {
 
 
   return (
-    <Screen scroll contentContainerStyle={[styles.container, { paddingBottom: Math.max(insets.bottom + 84, 110) }]}>
-      {/* 0. Top App Header Bar */}
-      <View style={[styles.headerBar, { borderBottomColor: theme.colors.outlineVariant }]}>
-        <Pressable
-          onPress={() => {
-            if (nav.canGoBack()) {
-              nav.goBack();
-            } else {
-              (nav as any).openDrawer?.();
-            }
-          }}
-          hitSlop={10}
-          style={[styles.headerIconButton, { backgroundColor: theme.colors.surfaceContainerHigh }]}
-          accessibilityRole="button"
-          accessibilityLabel={nav.canGoBack() ? 'Go back' : 'Open navigation drawer'}>
-          <Icon
-            name={nav.canGoBack() ? 'arrow-left' : 'menu'}
-            size={20}
-            color={theme.colors.textPrimary}
-          />
-        </Pressable>
+    <UI.ErrorBoundary name="ProfileScreen">
+      <Screen scroll contentContainerStyle={[styles.container, { paddingBottom: Math.max(insets.bottom + 84, 110) }]}>
+        {/* 0. Top App Header Bar */}
+        <View style={[styles.headerBar, { borderBottomColor: theme.colors.outlineVariant }]}>
+          <PressableComp
+            onPress={() => {
+              if (typeof nav?.canGoBack === 'function' && nav.canGoBack()) {
+                nav.goBack();
+              } else {
+                (nav as any).openDrawer?.();
+              }
+            }}
+            hitSlop={10}
+            style={[styles.headerIconButton, { backgroundColor: theme.colors.surfaceContainerHigh }]}
+            accessibilityRole="button"
+            accessibilityLabel={typeof nav?.canGoBack === 'function' && nav.canGoBack() ? 'Go back' : 'Open navigation drawer'}>
+            <Icon
+              name={typeof nav?.canGoBack === 'function' && nav.canGoBack() ? 'arrow-left' : 'menu'}
+              size={20}
+              color={theme.colors.textPrimary}
+            />
+          </PressableComp>
 
-        <View style={styles.headerTitleContainer}>
-          <AppText variant="subtitle" weight="bold" color={theme.colors.textPrimary} numberOfLines={1}>
-            Profile & Settings
-          </AppText>
-          <AppText size={12.5} color={theme.colors.textSecondary} numberOfLines={1}>
-            Account, Voice & System Preferences
-          </AppText>
+          <View style={styles.headerTitleContainer}>
+            <AppText variant="subtitle" weight="bold" color={theme.colors.textPrimary} numberOfLines={1}>
+              Profile & Settings
+            </AppText>
+            <AppText size={12.5} color={theme.colors.textSecondary} numberOfLines={1}>
+              Account, Voice & System Preferences
+            </AppText>
+          </View>
+
+          <PressableComp
+            onPress={() => {
+              const nextPref = theme.dark ? 'light' : 'dark';
+              setPreference(nextPref);
+              toast.info(`Switched to ${nextPref === 'dark' ? 'Dark' : 'Light'} Mode`);
+            }}
+            hitSlop={10}
+            style={[styles.headerIconButton, { backgroundColor: theme.colors.surfaceContainerHigh }]}
+            accessibilityRole="button"
+            accessibilityLabel="Toggle theme">
+            <Icon
+              name={theme.dark ? 'weather-sunny' : 'weather-night'}
+              size={20}
+              color={theme.dark ? '#FBBF24' : theme.colors.primary}
+            />
+          </PressableComp>
         </View>
-
-        <Pressable
-          onPress={() => {
-            const nextPref = theme.dark ? 'light' : 'dark';
-            setPreference(nextPref);
-            toast.info(`Switched to ${nextPref === 'dark' ? 'Dark' : 'Light'} Mode`);
-          }}
-          hitSlop={10}
-          style={[styles.headerIconButton, { backgroundColor: theme.colors.surfaceContainerHigh }]}
-          accessibilityRole="button"
-          accessibilityLabel="Toggle theme">
-          <Icon
-            name={theme.dark ? 'weather-sunny' : 'weather-night'}
-            size={20}
-            color={theme.dark ? '#FBBF24' : theme.colors.primary}
-          />
-        </Pressable>
-      </View>
 
       {/* 1. Profile Hero Card */}
       <View
@@ -333,7 +338,7 @@ export const ProfileScreen: React.FC = () => {
           <View style={styles.heroTopRow}>
             <View style={styles.avatarWrapper}>
               <Avatar name={name} size={68} />
-              <Pressable
+              <PressableComp
                 onPress={openEditModal}
                 hitSlop={8}
                 style={[
@@ -346,7 +351,7 @@ export const ProfileScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Edit display name">
                 <Icon name="pencil" size={13} color="#FFFFFF" />
-              </Pressable>
+              </PressableComp>
             </View>
 
             <View style={styles.heroInfo}>
@@ -364,7 +369,7 @@ export const ProfileScreen: React.FC = () => {
               </View>
 
               <View style={styles.badgeRow}>
-                <Pressable
+                <PressableComp
                   disabled={user?.role !== 'admin'}
                   onPress={() => nav.navigate('Admin')}
                   style={[styles.roleBadge, { backgroundColor: theme.colors.primaryContainer }]}>
@@ -375,7 +380,7 @@ export const ProfileScreen: React.FC = () => {
                   {user?.role === 'admin' && (
                     <Icon name="chevron-right" size={14} color={theme.colors.primary} style={{ marginLeft: 2 }} />
                   )}
-                </Pressable>
+                </PressableComp>
                 <View style={[styles.statusBadge, { backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}>
                   <View style={styles.statusDot} />
                   <AppText size={12} weight="bold" color="#10B981" style={{ marginLeft: 4 }}>
@@ -435,7 +440,7 @@ export const ProfileScreen: React.FC = () => {
           },
         ]}>
         {/* Preferred Language Picker */}
-        <Pressable
+        <PressableComp
           onPress={() => {
             setLanguageSearchQuery('');
             setShowLanguageModal(true);
@@ -455,7 +460,7 @@ export const ProfileScreen: React.FC = () => {
             </AppText>
           </View>
           <Icon name="chevron-right" size={20} color={theme.colors.textTertiary} />
-        </Pressable>
+        </PressableComp>
 
         {/* Speech Speed Selector */}
         <View style={[styles.speedSection, { borderTopColor: theme.colors.outlineVariant }]}>
@@ -491,7 +496,7 @@ export const ProfileScreen: React.FC = () => {
             {SPEED_PRESETS.map(item => {
               const isSelected = Math.abs(ttsSpeed - item) < 0.001;
               return (
-                <Pressable
+                <PressableComp
                   key={item}
                   onPress={() => commitSpeed(item)}
                   style={[
@@ -509,7 +514,7 @@ export const ProfileScreen: React.FC = () => {
                     color={isSelected ? theme.colors.primary : theme.colors.textSecondary}>
                     {item}×
                   </AppText>
-                </Pressable>
+                </PressableComp>
               );
             })}
           </View>
@@ -517,7 +522,7 @@ export const ProfileScreen: React.FC = () => {
 
         {/* Test Voice Audio Button */}
         <View style={[styles.testVoiceContainer, { borderTopColor: theme.colors.outlineVariant }]}>
-          <Pressable
+          <PressableComp
             onPress={handleToggleVoice}
             style={[
               styles.testVoiceBtn,
@@ -539,7 +544,7 @@ export const ProfileScreen: React.FC = () => {
               style={{ marginLeft: 6 }}>
               {isPlayingVoice ? 'Stop Voice Preview' : 'Play Voice Preview'}
             </AppText>
-          </Pressable>
+          </PressableComp>
         </View>
       </View>
 
@@ -647,7 +652,7 @@ export const ProfileScreen: React.FC = () => {
         </View>
 
         <View style={[styles.testVoiceContainer, { borderTopColor: theme.colors.outlineVariant }]}>
-          <Pressable
+          <PressableComp
             onPress={() => {
               hapticFeedback.testVibration();
               toast.info('Slight completion vibration triggered');
@@ -657,7 +662,7 @@ export const ProfileScreen: React.FC = () => {
             <AppText weight="bold" size={13} color={theme.colors.primary} style={{ marginLeft: 6 }}>
               Test Completion Vibration
             </AppText>
-          </Pressable>
+          </PressableComp>
         </View>
       </View>
 
@@ -695,7 +700,7 @@ export const ProfileScreen: React.FC = () => {
           </View>
         </View>
 
-        <Pressable
+        <PressableComp
           onPress={() => setShowClearHistory(true)}
           style={[styles.itemRow, { borderTopWidth: 1, borderTopColor: theme.colors.outlineVariant }]}
           accessibilityRole="button"
@@ -712,9 +717,9 @@ export const ProfileScreen: React.FC = () => {
             </AppText>
           </View>
           <Icon name="chevron-right" size={20} color={theme.colors.textTertiary} />
-        </Pressable>
+        </PressableComp>
 
-        <Pressable
+        <PressableComp
           onPress={() => setShowClearCache(true)}
           style={[styles.itemRow, { borderTopWidth: 1, borderTopColor: theme.colors.outlineVariant }]}
           accessibilityRole="button"
@@ -731,7 +736,7 @@ export const ProfileScreen: React.FC = () => {
             </AppText>
           </View>
           <Icon name="chevron-right" size={20} color={theme.colors.textTertiary} />
-        </Pressable>
+        </PressableComp>
       </View>
 
       {/* 6. Application Details */}
@@ -763,7 +768,7 @@ export const ProfileScreen: React.FC = () => {
       </View>
 
       {/* 7. Logout Button */}
-      <Pressable
+      <PressableComp
         onPress={() => setShowLogout(true)}
         style={[styles.logoutBtn, { borderColor: theme.colors.error }]}
         accessibilityRole="button"
@@ -772,7 +777,7 @@ export const ProfileScreen: React.FC = () => {
         <AppText color={theme.colors.error} weight="bold" size={14} style={{ marginLeft: 8 }}>
           Log Out of LocalMind
         </AppText>
-      </Pressable>
+      </PressableComp>
 
       {/* Language Selection Modal */}
       <Modal
@@ -829,7 +834,7 @@ export const ProfileScreen: React.FC = () => {
               {filteredLanguages.map((lang, idx) => {
                 const isSelected = ttsLanguage === lang.code;
                 return (
-                  <Pressable
+                  <PressableComp
                     key={lang.code}
                     onPress={() => {
                       void setTtsLanguage(lang.code);
@@ -857,12 +862,12 @@ export const ProfileScreen: React.FC = () => {
                     ) : (
                       <Icon name="circle-outline" size={20} color={theme.colors.textTertiary} />
                     )}
-                  </Pressable>
+                  </PressableComp>
                 );
               })}
             </ScrollView>
 
-            <Button
+            <ButtonComp
               variant="outlined"
               title="Close"
               onPress={() => setShowLanguageModal(false)}
@@ -910,14 +915,14 @@ export const ProfileScreen: React.FC = () => {
 
             <View style={[styles.modalActions, { gap: spacing.md }]}>
               <View style={{ flex: 1 }}>
-                <Button
+                <ButtonComp
                   variant="outlined"
                   title="Cancel"
                   onPress={() => setShowEditModal(false)}
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Button
+                <ButtonComp
                   variant="primary"
                   title="Save Changes"
                   onPress={() => void handleSaveName()}
@@ -964,6 +969,7 @@ export const ProfileScreen: React.FC = () => {
         onCancel={() => setShowLogout(false)}
       />
     </Screen>
+  </UI.ErrorBoundary>
   );
 };
 

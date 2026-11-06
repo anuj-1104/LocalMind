@@ -19,6 +19,8 @@ import { VoiceNotesScreen } from '../src/screens/VoiceNotesScreen';
 import { SearchScreen } from '../src/screens/SearchScreen';
 import { SlidesScreen } from '../src/screens/SlidesScreen';
 import { ResearchScreen } from '../src/screens/ResearchScreen';
+import { ProfileScreen } from '../src/screens/ProfileScreen';
+import { AdminScreen } from '../src/screens/AdminScreen';
 import { useSettingsStore } from '../src/store/settingsStore';
 
 
@@ -29,6 +31,8 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
     navigate: mockNavigate,
     goBack: mockGoBack,
+    canGoBack: jest.fn(() => false),
+    openDrawer: jest.fn(),
     getParent: () => ({
       navigate: mockNavigate,
       getParent: () => ({ navigate: mockNavigate }),
@@ -66,6 +70,29 @@ jest.mock('../src/hooks/useAppData', () => ({
   useDetachWorkspaceDocument: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useHealthProbe: () => ({ data: { latencyMs: 42 }, isLoading: false }),
   DEFAULT_USER_ID: 1,
+}));
+
+jest.mock('../src/hooks/useAdminData', () => ({
+  useModels: () => ({
+    data: { installed_models: [{ name: 'qwen2.5:1.5b', parameter_size: '1.5B', quantization_level: 'Q4_K_M', size_gb: 1.2 }] },
+    isLoading: false,
+  }),
+  useDiagnostics: () => ({
+    data: {
+      overall_status: 'healthy',
+      subsystems: [{ name: 'Ollama LLM', status: 'healthy', latency_ms: 12 }],
+    },
+    isLoading: false,
+    isError: false,
+    refetch: jest.fn(),
+  }),
+  useSnapshots: () => ({
+    data: [{ snapshot_id: 'snap_01', total_documents: 5, vector_chunks: 25 }],
+    isLoading: false,
+  }),
+  useCreateSnapshot: () => ({ mutate: jest.fn(), mutateAsync: jest.fn(), isPending: false }),
+  usePullModel: () => ({ mutate: jest.fn(), mutateAsync: jest.fn(), isPending: false }),
+  useOptimizeVectorIndex: () => ({ mutate: jest.fn(), mutateAsync: jest.fn(), isPending: false }),
 }));
 
 const renderWithClient = (ui: React.ReactElement) => {
@@ -200,6 +227,16 @@ describe('Screen Feature Render Tests', () => {
 
   it('renders ResearchScreen without crashing', () => {
     const tree = renderWithClient(<ResearchScreen />);
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders ProfileScreen without crashing', () => {
+    const tree = renderWithClient(<ProfileScreen />);
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders AdminScreen without crashing', () => {
+    const tree = renderWithClient(<AdminScreen />);
     expect(tree.toJSON()).toBeTruthy();
   });
 });
