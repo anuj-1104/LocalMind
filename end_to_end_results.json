@@ -2,139 +2,139 @@
   {
     "name": "GET /api/health",
     "status": "PASS",
-    "latency_ms": 59.54,
+    "latency_ms": 191.36,
     "details": "Status 200"
   },
   {
     "name": "GET /health",
     "status": "PASS",
-    "latency_ms": 39.21,
+    "latency_ms": 57.24,
     "details": "Status 200"
   },
   {
     "name": "GET /ready",
     "status": "PASS",
-    "latency_ms": 9.54,
+    "latency_ms": 31.11,
     "details": "Status 200"
   },
   {
     "name": "GET /api/health/ollama",
     "status": "PASS",
-    "latency_ms": 36.34,
+    "latency_ms": 72.34,
     "details": "Status 200"
   },
   {
     "name": "GET /api/health/sqlite",
     "status": "PASS",
-    "latency_ms": 29.47,
+    "latency_ms": 30.18,
     "details": "Status 200"
   },
   {
     "name": "GET /api/health/mongodb",
     "status": "PASS",
-    "latency_ms": 6.38,
+    "latency_ms": 26.78,
     "details": "Status 200"
   },
   {
     "name": "POST /api/auth/login",
     "status": "PASS",
-    "latency_ms": 535.54,
+    "latency_ms": 724.97,
     "details": "Token obtained for user test_user@localmind.ai"
   },
   {
     "name": "GET /api/auth/me",
     "status": "PASS",
-    "latency_ms": 8.75,
+    "latency_ms": 33.61,
     "details": "User role: admin"
   },
   {
     "name": "POST /api/auth/refresh",
     "status": "PASS",
-    "latency_ms": 16.12,
+    "latency_ms": 24.19,
     "details": "Refresh token verified"
   },
   {
     "name": "GET /api/workspaces",
     "status": "PASS",
-    "latency_ms": 10.88,
+    "latency_ms": 35.2,
     "details": "Found 1 workspaces"
   },
   {
     "name": "GET /api/workspaces/6aec26f1a924182ec3bd7a82",
     "status": "PASS",
-    "latency_ms": 8.88,
+    "latency_ms": 13.95,
     "details": "Status: ready"
   },
   {
     "name": "GET /api/documents",
     "status": "PASS",
-    "latency_ms": 14.52,
+    "latency_ms": 33.93,
     "details": "Found 1 documents"
   },
   {
     "name": "GET /api/documents/6aec2720a924182ec3bd7a83",
     "status": "PASS",
-    "latency_ms": 20.93,
+    "latency_ms": 14.16,
     "details": "Filename: LocalMind_Architecture.txt"
   },
   {
     "name": "POST /api/chat/message (sync)",
     "status": "PASS",
-    "latency_ms": 12939.15,
+    "latency_ms": 1614.9,
     "details": "Answer: PASS"
   },
   {
     "name": "POST /api/chat/message (SSE stream)",
     "status": "PASS",
-    "latency_ms": 2427.17,
-    "details": "TTFT: 0ms, 20 chunks"
+    "latency_ms": 1735.96,
+    "details": "TTFT: 0ms, 22 chunks"
   },
   {
     "name": "GET /api/chat/sessions",
     "status": "PASS",
-    "latency_ms": 31.0,
-    "details": "28 active sessions"
+    "latency_ms": 35.17,
+    "details": "30 active sessions"
   },
   {
-    "name": "GET /api/chat/history/6aed653b69d835758a98b3a6",
+    "name": "GET /api/chat/history/6aed69f569d835758a98b3ad",
     "status": "PASS",
-    "latency_ms": 17.6,
+    "latency_ms": 15.34,
     "details": "2 messages in history"
   },
   {
     "name": "POST /api/search",
     "status": "PASS",
-    "latency_ms": 16.03,
+    "latency_ms": 17.26,
     "details": "Results count: 1"
   },
   {
     "name": "GET /api/search/vector-stats",
     "status": "PASS",
-    "latency_ms": 19.84,
+    "latency_ms": 24.51,
     "details": "Status: 200"
   },
   {
     "name": "GET /api/admin/diagnostics",
     "status": "PASS",
-    "latency_ms": 112.2,
+    "latency_ms": 63.45,
     "details": "Overall status: healthy"
   },
   {
     "name": "GET /api/admin/snapshot/list",
     "status": "PASS",
-    "latency_ms": 19.64,
+    "latency_ms": 20.29,
     "details": "7 snapshots backed up"
   },
   {
     "name": "GET /api/models",
     "status": "PASS",
-    "latency_ms": 109.77,
+    "latency_ms": 42.9,
     "details": "Active neural model: qwen2.5:1.5b"
   },
   {
     "name": "POST /api/mobile/notes/sync",
     "status": "PASS",
-    "latency_ms": 16094.49,
-    "details": "Summary: ### Summary\n\n**Context:**\nThe voice note discusses..."
+    "latency_ms": 6124.86,
+    "details": "Summary: ### Main Context:\nThe meeting was held with a team..."
   }
 ]

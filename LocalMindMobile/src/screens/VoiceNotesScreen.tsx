@@ -33,11 +33,15 @@ import { showLocalNotification } from '../services/notificationService';
 import { useAppNavigation } from '../hooks/useAppNavigation';
 import { useNavigation } from '@react-navigation/native';
 import { hapticFeedback } from '../services/hapticService';
+import * as UI from '../components/ui';
+import { useSettingsStore } from '../store/settingsStore';
 
 export const VoiceNotesScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const appNav = useAppNavigation();
   const navigation = useNavigation();
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
+  const PressableComp = useNewDesign ? UI.PressableScale : Pressable;
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const isCompact = windowHeight < 720 || windowWidth < 360;
   const orbSize = isCompact ? 180 : 240;
@@ -264,6 +268,7 @@ export const VoiceNotesScreen: React.FC = () => {
   };
 
   return (
+    <UI.ErrorBoundary name="VoiceNotesScreen">
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
@@ -278,30 +283,39 @@ export const VoiceNotesScreen: React.FC = () => {
       {/* ── Top App Bar ── */}
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 20) }]}>
         {/* Back Button */}
-        <Pressable
+        <PressableComp
           onPress={() => navigation.goBack()}
-          style={({ pressed }) => [styles.circleBtn, pressed && styles.btnPressed]}
+          style={styles.circleBtn}
           accessibilityLabel="Back">
           <Icon name="chevron-left" size={26} color="#E2E8F0" />
-        </Pressable>
+        </PressableComp>
 
         {/* Assistant Title & Identity */}
         <View style={styles.headerTitleWrap}>
           <AppText style={styles.headerTitle} weight="bold">
             LocalMind
           </AppText>
-          <AppText style={styles.headerSubtitle} weight="medium">
-            Air-Gapped Voice Assistant
-          </AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+            <AppText style={styles.headerSubtitle} weight="medium">
+              Voice Assistant
+            </AppText>
+            {useNewDesign && (
+              <UI.Badge
+                label="Air-Gapped"
+                tone="violet"
+                size="sm"
+              />
+            )}
+          </View>
         </View>
 
         {/* Reset / Clear Button */}
-        <Pressable
+        <PressableComp
           onPress={handleReset}
-          style={({ pressed }) => [styles.circleBtn, pressed && styles.btnPressed]}
+          style={styles.circleBtn}
           accessibilityLabel="Reset note">
           <Icon name="reload" size={20} color="#CBD5E1" />
-        </Pressable>
+        </PressableComp>
       </View>
 
       {/* ── Status Text Banner ── */}
@@ -331,7 +345,7 @@ export const VoiceNotesScreen: React.FC = () => {
                   </AppText>
                 </View>
                 <View style={styles.actionChipRow}>
-                  <Pressable
+                  <PressableComp
                     onPress={() => void handleToggleSpeak()}
                     style={styles.actionChip}>
                     <Icon
@@ -342,23 +356,23 @@ export const VoiceNotesScreen: React.FC = () => {
                     <AppText style={styles.actionChipText} weight="medium">
                       {orbState === 'speaking' ? 'Stop' : 'Listen'}
                     </AppText>
-                  </Pressable>
-                  <Pressable
+                  </PressableComp>
+                  <PressableComp
                     onPress={() => copyText(summary)}
                     style={styles.actionChip}>
                     <Icon name={copied ? 'check' : 'content-copy'} size={14} color="#E2E8F0" />
                     <AppText style={styles.actionChipText} weight="medium">
                       {copied ? 'Copied' : 'Copy'}
                     </AppText>
-                  </Pressable>
-                  <Pressable
+                  </PressableComp>
+                  <PressableComp
                     onPress={() => void shareText(summary, 'LocalMind Voice AI Response')}
                     style={styles.actionChip}>
                     <Icon name="share-variant-outline" size={14} color="#E2E8F0" />
                     <AppText style={styles.actionChipText} weight="medium">
                       Share
                     </AppText>
-                  </Pressable>
+                  </PressableComp>
                 </View>
               </View>
 
@@ -367,22 +381,19 @@ export const VoiceNotesScreen: React.FC = () => {
               </View>
 
               {/* Chat with note button */}
-              <Pressable
+              <PressableComp
                 onPress={() => {
                   hapticFeedback.lightTick();
                   appNav.openChat(
                     `Regarding our spoken voice conversation:\nQuestion: "${transcription}"\nAnswer: "${summary}"\n\nCan you explain more about this?`,
                   );
                 }}
-                style={({ pressed }) => [
-                  styles.chatWithNoteBtn,
-                  pressed && styles.btnPressed,
-                ]}>
+                style={styles.chatWithNoteBtn}>
                 <Icon name="chat-processing-outline" size={16} color="#FFFFFF" />
                 <AppText style={styles.chatWithNoteText} weight="bold">
                   Continue in Chat
                 </AppText>
-              </Pressable>
+              </PressableComp>
             </View>
           ) : transcription ? (
             <View style={styles.transcriptionBox}>
@@ -407,22 +418,19 @@ export const VoiceNotesScreen: React.FC = () => {
                   'Can you help with career anxiety?',
                   'Explain quantum physics simply',
                 ].map((chipPrompt, idx) => (
-                  <Pressable
+                  <PressableComp
                     key={idx}
                     onPress={() => {
                       hapticFeedback.lightTick();
                       setTranscription(chipPrompt);
                       void askVoiceQuestion(chipPrompt);
                     }}
-                    style={({ pressed }) => [
-                      styles.suggestionChip,
-                      pressed && styles.btnPressed,
-                    ]}>
+                    style={styles.suggestionChip}>
                     <Icon name="sparkles" size={13} color="#C4BAFF" />
                     <AppText style={styles.suggestionChipText} weight="medium">
                       {chipPrompt}
                     </AppText>
-                  </Pressable>
+                  </PressableComp>
                 ))}
               </View>
             </View>
@@ -440,12 +448,12 @@ export const VoiceNotesScreen: React.FC = () => {
       {/* ── Bottom Controls Bar ── */}
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom + 16, 32) }]}>
         {/* Left: Refresh / Restart button */}
-        <Pressable
+        <PressableComp
           onPress={handleReset}
-          style={({ pressed }) => [styles.controlSideBtn, pressed && styles.btnPressed]}
+          style={styles.controlSideBtn}
           accessibilityLabel="Reset">
           <Icon name="reload" size={24} color="#CBD5E1" />
-        </Pressable>
+        </PressableComp>
 
         {/* Center: Hero Pulsing Voice Mic Button */}
         <View style={styles.micButtonWrap}>
@@ -459,12 +467,9 @@ export const VoiceNotesScreen: React.FC = () => {
               ]}
             />
           )}
-          <Pressable
+          <PressableComp
             onPress={() => void toggleRecording()}
-            style={({ pressed }) => [
-              styles.micHeroBtn,
-              pressed && styles.btnPressed,
-            ]}
+            style={styles.micHeroBtn}
             accessibilityLabel={orbState === 'listening' ? 'Stop listening' : 'Start speaking'}>
             <LinearGradient
               colors={
@@ -489,18 +494,19 @@ export const VoiceNotesScreen: React.FC = () => {
                 color="#FFFFFF"
               />
             </LinearGradient>
-          </Pressable>
+          </PressableComp>
         </View>
 
         {/* Right: Exit / Close Button */}
-        <Pressable
+        <PressableComp
           onPress={() => navigation.goBack()}
-          style={({ pressed }) => [styles.controlSideBtn, pressed && styles.btnPressed]}
+          style={styles.controlSideBtn}
           accessibilityLabel="Close audio assistant">
           <Icon name="close" size={24} color="#CBD5E1" />
-        </Pressable>
+        </PressableComp>
       </View>
     </View>
+    </UI.ErrorBoundary>
   );
 };
 

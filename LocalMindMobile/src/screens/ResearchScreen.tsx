@@ -40,6 +40,8 @@ import { radius, spacing, elevation } from '../theme/spacing';
 import { showToast } from '../services/notificationService';
 import { hapticFeedback } from '../services/hapticService';
 import { speakText, stopSpeaking } from '../services/tts';
+import * as UI from '../components/ui';
+import { useSettingsStore } from '../store/settingsStore';
 import type { ResearchResponse, ResearchSource } from '../types/api-models';
 
 const QUICK_TOPICS = [
@@ -108,6 +110,8 @@ export const ResearchScreen: React.FC = () => {
   const { width: windowWidth } = useWindowDimensions();
   const isCompact = windowWidth < 380;
   const isTablet = windowWidth >= 700;
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
+  const PressableComp: any = useNewDesign ? UI.PressableScale : Pressable;
 
   const [query, setQuery] = useState('');
   const [depth, setDepth] = useState<ResearchDepth>('comprehensive');
@@ -312,6 +316,7 @@ export const ResearchScreen: React.FC = () => {
   ];
 
   return (
+    <UI.ErrorBoundary name="ResearchScreen">
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       {/* ── Studio Top Header Bar ── */}
       <View
@@ -323,26 +328,34 @@ export const ResearchScreen: React.FC = () => {
             paddingTop: Math.max(insets.top, 12),
           },
         ]}>
-        <Pressable
+        <PressableComp
           onPress={() => navigation.goBack()}
           hitSlop={8}
           style={[styles.headerIconBtn, { backgroundColor: isDark ? '#1C212E' : '#F1F5F9' }]}
           accessibilityRole="button"
           accessibilityLabel="Go back">
           <Icon name="arrow-left" size={20} color={theme.colors.textPrimary} />
-        </Pressable>
+        </PressableComp>
 
         <View style={styles.headerTitleCol}>
           <View style={styles.headerBadgeRow}>
             <AppText weight="bold" size={16} numberOfLines={1}>
               Deep Research Studio
             </AppText>
-            <View style={[styles.headerPill, { backgroundColor: isDark ? 'rgba(56, 189, 248, 0.18)' : '#E0F2FE' }]}>
-              <Icon name="auto-fix" size={11} color={isDark ? '#38BDF8' : '#0284C7'} />
-              <AppText size={9.5} weight="bold" color={isDark ? '#38BDF8' : '#0284C7'} style={{ marginLeft: 3 }}>
-                PRO LAB
-              </AppText>
-            </View>
+            {useNewDesign ? (
+              <UI.Badge
+                label="PRO LAB"
+                tone="cyan"
+                size="sm"
+              />
+            ) : (
+              <View style={[styles.headerPill, { backgroundColor: isDark ? 'rgba(56, 189, 248, 0.18)' : '#E0F2FE' }]}>
+                <Icon name="auto-fix" size={11} color={isDark ? '#38BDF8' : '#0284C7'} />
+                <AppText size={9.5} weight="bold" color={isDark ? '#38BDF8' : '#0284C7'} style={{ marginLeft: 3 }}>
+                  PRO LAB
+                </AppText>
+              </View>
+            )}
           </View>
           <AppText size={11} color={theme.colors.textSecondary} numberOfLines={1}>
             Multi-Source Synthesis • Fact-Checked Reasoning
@@ -350,7 +363,7 @@ export const ResearchScreen: React.FC = () => {
         </View>
 
         {result ? (
-          <Pressable
+          <PressableComp
             onPress={() => {
               setResult(null);
               setQuery('');
@@ -361,7 +374,7 @@ export const ResearchScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityLabel="New Research Query">
             <Icon name="plus" size={20} color={theme.colors.primary} />
-          </Pressable>
+          </PressableComp>
         ) : (
           <View style={{ width: 36 }} />
         )}
@@ -1218,6 +1231,7 @@ export const ResearchScreen: React.FC = () => {
         ) : null}
       </Screen>
     </View>
+    </UI.ErrorBoundary>
   );
 };
 

@@ -35,6 +35,8 @@ import { radius, spacing, elevation } from '../theme/spacing';
 import { useToast } from '../context/ToastContext';
 import { hapticFeedback } from '../services/hapticService';
 import Clipboard from '@react-native-clipboard/clipboard';
+import * as UI from '../components/ui';
+import { useSettingsStore } from '../store/settingsStore';
 
 export const SlidesScreen: React.FC = () => {
   const { width: screenWidth } = useWindowDimensions();
@@ -43,6 +45,7 @@ export const SlidesScreen: React.FC = () => {
   const nav = useNavigation();
   const route = useRoute<any>();
   const toast = useToast();
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
 
   const rawTopic = route.params?.topic || route.params?.fileName || route.params?.documentTitle || route.params?.seedTopic || 'Document & Concept Overview';
   const initialTopic = cleanSlideText(rawTopic) || 'Document & Concept Overview';
@@ -226,20 +229,36 @@ export const SlidesScreen: React.FC = () => {
   }));
 
   return (
+    <UI.ErrorBoundary name="SlidesScreen">
     <Screen contentContainerStyle={styles.container}>
       {/* Top Header Controls */}
       <View style={styles.topBar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => nav.goBack()} hitSlop={8} style={styles.iconButton}>
-          <Icon name="arrow-left" size={22} color={colors.textPrimary} />
-        </Pressable>
+        {useNewDesign ? (
+          <PressableScale accessibilityRole="button" accessibilityLabel="Go back" onPress={() => nav.goBack()} style={styles.iconButton}>
+            <Icon name="arrow-left" size={22} color={colors.textPrimary} />
+          </PressableScale>
+        ) : (
+          <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => nav.goBack()} hitSlop={8} style={styles.iconButton}>
+            <Icon name="arrow-left" size={22} color={colors.textPrimary} />
+          </Pressable>
+        )}
 
         <View style={styles.deckInfo}>
           <AppText variant="subtitle" weight="bold" numberOfLines={1}>
             {deck?.title || 'Loading Deck...'}
           </AppText>
-          <AppText size={11} color={colors.textSecondary}>
-            Slide {totalSlides > 0 ? currentIndex + 1 : 0} of {totalSlides}
-          </AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+            <AppText size={11} color={colors.textSecondary}>
+              Slide {totalSlides > 0 ? currentIndex + 1 : 0} of {totalSlides}
+            </AppText>
+            {useNewDesign && isFlashcardMode && (
+              <UI.Badge
+                label="FLASHCARDS"
+                tone="violet"
+                size="sm"
+              />
+            )}
+          </View>
         </View>
 
         <View style={styles.headerActions}>
@@ -268,14 +287,26 @@ export const SlidesScreen: React.FC = () => {
           </Pressable>
 
           {/* Share Deck Outline */}
-          <Pressable accessibilityRole="button" accessibilityLabel="Share slide presentation" onPress={handleShare} style={styles.iconButton} hitSlop={8}>
-            <Icon name="share-variant" size={20} color={colors.textSecondary} />
-          </Pressable>
+          {useNewDesign ? (
+            <PressableScale accessibilityRole="button" accessibilityLabel="Share slide presentation" onPress={handleShare} style={styles.iconButton}>
+              <Icon name="share-variant" size={20} color={colors.textSecondary} />
+            </PressableScale>
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel="Share slide presentation" onPress={handleShare} style={styles.iconButton} hitSlop={8}>
+              <Icon name="share-variant" size={20} color={colors.textSecondary} />
+            </Pressable>
+          )}
 
           {/* New Deck Plus Button */}
-          <Pressable accessibilityRole="button" accessibilityLabel="Generate new slide deck" onPress={() => setShowNewDeckModal(true)} style={styles.iconButton} hitSlop={8}>
-            <Icon name="plus" size={22} color={colors.primary} />
-          </Pressable>
+          {useNewDesign ? (
+            <PressableScale accessibilityRole="button" accessibilityLabel="Generate new slide deck" onPress={() => setShowNewDeckModal(true)} style={styles.iconButton}>
+              <Icon name="plus" size={22} color={colors.primary} />
+            </PressableScale>
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel="Generate new slide deck" onPress={() => setShowNewDeckModal(true)} style={styles.iconButton} hitSlop={8}>
+              <Icon name="plus" size={22} color={colors.primary} />
+            </Pressable>
+          )}
         </View>
       </View>
 
@@ -739,6 +770,7 @@ export const SlidesScreen: React.FC = () => {
         </View>
       </Modal>
     </Screen>
+    </UI.ErrorBoundary>
   );
 };
 

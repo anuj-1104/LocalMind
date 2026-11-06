@@ -15,6 +15,10 @@ import { WorkspaceChatScreen } from '../src/screens/WorkspaceChatScreen';
 import { FilesScreen } from '../src/screens/FilesScreen';
 import { DocumentDetailScreen } from '../src/screens/DocumentDetailScreen';
 import { DocumentViewerScreen } from '../src/screens/DocumentViewerScreen';
+import { VoiceNotesScreen } from '../src/screens/VoiceNotesScreen';
+import { SearchScreen } from '../src/screens/SearchScreen';
+import { SlidesScreen } from '../src/screens/SlidesScreen';
+import { ResearchScreen } from '../src/screens/ResearchScreen';
 import { useSettingsStore } from '../src/store/settingsStore';
 
 
@@ -176,6 +180,26 @@ describe('Screen Feature Render Tests', () => {
 
   it('renders DocumentViewerScreen without crashing', () => {
     const tree = renderWithClient(<DocumentViewerScreen />);
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders VoiceNotesScreen without crashing', () => {
+    const tree = renderWithClient(<VoiceNotesScreen />);
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders SearchScreen without crashing', () => {
+    const tree = renderWithClient(<SearchScreen />);
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders SlidesScreen without crashing', () => {
+    const tree = renderWithClient(<SlidesScreen />);
+    expect(tree.toJSON()).toBeTruthy();
+  });
+
+  it('renders ResearchScreen without crashing', () => {
+    const tree = renderWithClient(<ResearchScreen />);
     expect(tree.toJSON()).toBeTruthy();
   });
 });

@@ -37,6 +37,8 @@ import { useAppNavigation } from '../hooks/useAppNavigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing } from '../theme/spacing';
+import * as UI from '../components/ui';
+import { useSettingsStore } from '../store/settingsStore';
 import type { MainStackParamList } from '../navigation/MainStack';
 import type { SearchResult } from '../types/api-models';
 
@@ -57,6 +59,8 @@ export const SearchScreen: React.FC = () => {
   const appNav = useAppNavigation();
   const route = useRoute<Route>();
   const isDark = theme.dark;
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
+  const PressableComp: any = useNewDesign ? UI.PressableScale : Pressable;
 
   const { width: windowWidth } = useWindowDimensions();
   const isCompact = windowWidth < 380;
@@ -140,6 +144,7 @@ export const SearchScreen: React.FC = () => {
   }, [results, activeFilter]);
 
   return (
+    <UI.ErrorBoundary name="SearchScreen">
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       {/* ── Studio Top Header Bar ── */}
       <View
@@ -151,26 +156,34 @@ export const SearchScreen: React.FC = () => {
             paddingTop: Math.max(insets.top, 14),
           },
         ]}>
-        <Pressable
+        <PressableComp
           onPress={() => navigation.goBack()}
           hitSlop={10}
           style={[styles.headerIconBtn, { backgroundColor: isDark ? '#1C212E' : '#F1F5F9' }]}
           accessibilityRole="button"
           accessibilityLabel="Go back">
           <Icon name="arrow-left" size={20} color={theme.colors.textPrimary} />
-        </Pressable>
+        </PressableComp>
 
         <View style={styles.headerTitleCol}>
           <View style={styles.headerBadgeRow}>
             <AppText weight="bold" size={isCompact ? 15 : 17} numberOfLines={1}>
               Deep Search
             </AppText>
-            <View style={[styles.headerPill, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.16)' : '#D1FAE5' }]}>
-              <View style={styles.statusDot} />
-              <AppText size={9.5} weight="bold" color="#10B981" style={{ marginLeft: 3 }}>
-                AIR-GAPPED
-              </AppText>
-            </View>
+            {useNewDesign ? (
+              <UI.Badge
+                label="AIR-GAPPED"
+                tone="success"
+                size="sm"
+              />
+            ) : (
+              <View style={[styles.headerPill, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.16)' : '#D1FAE5' }]}>
+                <View style={styles.statusDot} />
+                <AppText size={9.5} weight="bold" color="#10B981" style={{ marginLeft: 3 }}>
+                  AIR-GAPPED
+                </AppText>
+              </View>
+            )}
           </View>
           <AppText size={11} color={theme.colors.textSecondary} numberOfLines={1}>
             Semantic Retrieval across All Documents
@@ -178,11 +191,19 @@ export const SearchScreen: React.FC = () => {
         </View>
 
         {results.length > 0 ? (
-          <View style={[styles.resultCountBadge, { backgroundColor: `${theme.colors.primary}18` }]}>
-            <AppText size={11} weight="bold" color={theme.colors.primary}>
-              {results.length} hits
-            </AppText>
-          </View>
+          useNewDesign ? (
+            <UI.Badge
+              label={`${results.length} hits`}
+              tone="info"
+              size="sm"
+            />
+          ) : (
+            <View style={[styles.resultCountBadge, { backgroundColor: `${theme.colors.primary}18` }]}>
+              <AppText size={11} weight="bold" color={theme.colors.primary}>
+                {results.length} hits
+              </AppText>
+            </View>
+          )
         ) : (
           <View style={{ width: 36 }} />
         )}
@@ -293,7 +314,11 @@ export const SearchScreen: React.FC = () => {
         {loading ? (
           <ListSkeleton />
         ) : error ? (
-          <ErrorState message={error} onRetry={() => void run()} />
+          useNewDesign ? (
+            <UI.ErrorState message={error} onRetry={() => void run()} />
+          ) : (
+            <ErrorState message={error} onRetry={() => void run()} />
+          )
         ) : !searched ? (
           <ScrollView
             contentContainerStyle={[
@@ -345,21 +370,39 @@ export const SearchScreen: React.FC = () => {
             </View>
           </ScrollView>
         ) : filteredResults.length === 0 ? (
-          <EmptyState
-            title="No matches found"
-            message={
-              activeFilter !== 'all'
-                ? `No passages matched filter "${activeFilter.replace('_', ' ')}". Try selecting All Results.`
-                : 'Try broader search keywords or verify your uploaded documents.'
-            }
-            icon="magnify-close"
-            actionLabel="Reset Search"
-            onAction={() => {
-              setActiveFilter('all');
-              setQuery('');
-              setSearched(false);
-            }}
-          />
+          useNewDesign ? (
+            <UI.EmptyState
+              title="No matches found"
+              message={
+                activeFilter !== 'all'
+                  ? `No passages matched filter "${activeFilter.replace('_', ' ')}". Try selecting All Results.`
+                  : 'Try broader search keywords or verify your uploaded documents.'
+              }
+              icon="magnify-close"
+              actionLabel="Reset Search"
+              onAction={() => {
+                setActiveFilter('all');
+                setQuery('');
+                setSearched(false);
+              }}
+            />
+          ) : (
+            <EmptyState
+              title="No matches found"
+              message={
+                activeFilter !== 'all'
+                  ? `No passages matched filter "${activeFilter.replace('_', ' ')}". Try selecting All Results.`
+                  : 'Try broader search keywords or verify your uploaded documents.'
+              }
+              icon="magnify-close"
+              actionLabel="Reset Search"
+              onAction={() => {
+                setActiveFilter('all');
+                setQuery('');
+                setSearched(false);
+              }}
+            />
+          )
         ) : (
           <FlatList
             data={filteredResults}
@@ -527,6 +570,7 @@ ${item.text_preview}`, item.document_id)
         )}
       </View>
     </View>
+    </UI.ErrorBoundary>
   );
 };
 
