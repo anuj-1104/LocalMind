@@ -42,6 +42,8 @@ import { showLocalNotification } from '../services/notificationService';
 import { formatBytes, formatRelativeTime } from '../utils/format';
 import { getFileTypeInfo } from '../utils/fileIcons';
 import { StatusChip, docStateFromStatus, ActionSheet } from '../components/Premium';
+import * as UI from '../components/ui';
+import { useSettingsStore } from '../store/settingsStore';
 import type { FileEntity } from '../types/entities';
 import type { DocumentInfo } from '../types/api';
 
@@ -67,6 +69,7 @@ export const FilesScreen: React.FC = () => {
   const qc = useQueryClient();
   const { width: windowWidth } = useWindowDimensions();
   const isCompact = windowWidth < 360;
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
   const [documents, setDocuments] = useState<UnifiedDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -614,55 +617,105 @@ export const FilesScreen: React.FC = () => {
   );
 
   return (
+    <UI.ErrorBoundary name="FilesScreen">
     <Screen scroll={false} edges={['top']} style={styles.screen}>
       {/* Studio Header Bar */}
       <View style={[styles.header, { backgroundColor: theme.colors.surface }]}>
         <View style={styles.headerTitleRow}>
-          <Pressable
-            onPress={() => appNav.openDrawer()}
-            hitSlop={8}
-            style={[
-              styles.menuBtn,
-              {
-                backgroundColor: theme.dark ? '#1B1C26' : '#FFFFFF',
-                borderColor: theme.colors.border,
-              },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Open menu drawer">
-            <Icon name="menu" size={20} color={theme.colors.textPrimary} />
-          </Pressable>
+          {useNewDesign ? (
+            <UI.PressableScale
+              onPress={() => appNav.openDrawer()}
+              style={[
+                styles.menuBtn,
+                {
+                  backgroundColor: theme.dark ? '#1B1C26' : '#FFFFFF',
+                  borderColor: theme.colors.border,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Open menu drawer">
+              <Icon name="menu" size={20} color={theme.colors.textPrimary} />
+            </UI.PressableScale>
+          ) : (
+            <Pressable
+              onPress={() => appNav.openDrawer()}
+              hitSlop={8}
+              style={[
+                styles.menuBtn,
+                {
+                  backgroundColor: theme.dark ? '#1B1C26' : '#FFFFFF',
+                  borderColor: theme.colors.border,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Open menu drawer">
+              <Icon name="menu" size={20} color={theme.colors.textPrimary} />
+            </Pressable>
+          )}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText variant="title" weight="bold" size={isCompact ? 18 : 20} style={styles.headerTitle} numberOfLines={1}>
-              Sources
-            </AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <AppText variant="title" weight="bold" size={isCompact ? 18 : 20} style={styles.headerTitle} numberOfLines={1}>
+                Sources
+              </AppText>
+              {useNewDesign && (
+                <UI.Badge
+                  label={`${documents.length} Grounded`}
+                  tone="info"
+                  size="sm"
+                />
+              )}
+            </View>
             <AppText size={12} color={theme.colors.textSecondary} numberOfLines={1}>
               {isCompact
                 ? `${documents.length} ${documents.length === 1 ? 'source' : 'sources'}`
                 : `${documents.length} grounded ${documents.length === 1 ? 'source' : 'sources'} for local AI`}
             </AppText>
           </View>
-          <Pressable
-            onPress={handleUpload}
-            disabled={uploading}
-            accessibilityRole="button"
-            accessibilityLabel="Add Source"
-            style={[
-              styles.uploadHeaderBtn,
-              { backgroundColor: theme.colors.primary },
-              uploading && { opacity: 0.6 },
-            ]}>
-            {uploading ? (
-              <ActivityIndicator size="small" color={theme.colors.onPrimary} />
-            ) : (
-              <>
-                <Icon name="plus" size={16} color={theme.colors.onPrimary} />
-                <AppText weight="bold" size={12} color={theme.colors.onPrimary} style={{ marginLeft: 3 }}>
-                  {isCompact ? 'Add' : 'Add Source'}
-                </AppText>
-              </>
-            )}
-          </Pressable>
+          {useNewDesign ? (
+            <UI.PressableScale
+              onPress={handleUpload}
+              disabled={uploading}
+              style={[
+                styles.uploadHeaderBtn,
+                { backgroundColor: theme.colors.primary },
+                uploading && { opacity: 0.6 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Add Source">
+              {uploading ? (
+                <ActivityIndicator size="small" color={theme.colors.onPrimary} />
+              ) : (
+                <>
+                  <Icon name="plus" size={16} color={theme.colors.onPrimary} />
+                  <AppText weight="bold" size={12} color={theme.colors.onPrimary} style={{ marginLeft: 3 }}>
+                    {isCompact ? 'Add' : 'Add Source'}
+                  </AppText>
+                </>
+              )}
+            </UI.PressableScale>
+          ) : (
+            <Pressable
+              onPress={handleUpload}
+              disabled={uploading}
+              accessibilityRole="button"
+              accessibilityLabel="Add Source"
+              style={[
+                styles.uploadHeaderBtn,
+                { backgroundColor: theme.colors.primary },
+                uploading && { opacity: 0.6 },
+              ]}>
+              {uploading ? (
+                <ActivityIndicator size="small" color={theme.colors.onPrimary} />
+              ) : (
+                <>
+                  <Icon name="plus" size={16} color={theme.colors.onPrimary} />
+                  <AppText weight="bold" size={12} color={theme.colors.onPrimary} style={{ marginLeft: 3 }}>
+                    {isCompact ? 'Add' : 'Add Source'}
+                  </AppText>
+                </>
+              )}
+            </Pressable>
+          )}
         </View>
 
         {/* Search Bar */}
@@ -695,103 +748,209 @@ export const FilesScreen: React.FC = () => {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterScroll}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Filter by all file formats"
-            onPress={() => setActiveFilter('ALL')}
-            style={[
-              styles.filterPill,
-              {
-                backgroundColor:
-                  activeFilter === 'ALL' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
-                borderColor: activeFilter === 'ALL' ? theme.colors.primary : theme.colors.outlineVariant,
-              },
-            ]}>
-            <AppText
-              size={11}
-              weight="bold"
-              color={activeFilter === 'ALL' ? theme.colors.onPrimary : theme.colors.textSecondary}>
-              All ({documents.length})
-            </AppText>
-          </Pressable>
+          {useNewDesign ? (
+            <UI.PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Filter by all file formats"
+              onPress={() => setActiveFilter('ALL')}
+              style={[
+                styles.filterPill,
+                {
+                  backgroundColor:
+                    activeFilter === 'ALL' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
+                  borderColor: activeFilter === 'ALL' ? theme.colors.primary : theme.colors.outlineVariant,
+                },
+              ]}>
+              <AppText
+                size={11}
+                weight="bold"
+                color={activeFilter === 'ALL' ? theme.colors.onPrimary : theme.colors.textSecondary}>
+                All ({documents.length})
+              </AppText>
+            </UI.PressableScale>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Filter by all file formats"
+              onPress={() => setActiveFilter('ALL')}
+              style={[
+                styles.filterPill,
+                {
+                  backgroundColor:
+                    activeFilter === 'ALL' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
+                  borderColor: activeFilter === 'ALL' ? theme.colors.primary : theme.colors.outlineVariant,
+                },
+              ]}>
+              <AppText
+                size={11}
+                weight="bold"
+                color={activeFilter === 'ALL' ? theme.colors.onPrimary : theme.colors.textSecondary}>
+                All ({documents.length})
+              </AppText>
+            </Pressable>
+          )}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Filter by PDF documents"
-            onPress={() => setActiveFilter('PDF')}
-            style={[
-              styles.filterPill,
-              {
-                backgroundColor:
-                  activeFilter === 'PDF' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
-                borderColor: activeFilter === 'PDF' ? theme.colors.primary : theme.colors.outlineVariant,
-              },
-            ]}>
-            <Icon
-              name="file-pdf-box"
-              size={14}
-              color={activeFilter === 'PDF' ? theme.colors.onPrimary : '#EF4444'}
-            />
-            <AppText
-              size={11}
-              weight="bold"
-              color={activeFilter === 'PDF' ? theme.colors.onPrimary : theme.colors.textSecondary}
-              style={{ marginLeft: 4 }}>
-              PDF ({pdfCount})
-            </AppText>
-          </Pressable>
+          {useNewDesign ? (
+            <UI.PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Filter by PDF documents"
+              onPress={() => setActiveFilter('PDF')}
+              style={[
+                styles.filterPill,
+                {
+                  backgroundColor:
+                    activeFilter === 'PDF' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
+                  borderColor: activeFilter === 'PDF' ? theme.colors.primary : theme.colors.outlineVariant,
+                },
+              ]}>
+              <Icon
+                name="file-pdf-box"
+                size={14}
+                color={activeFilter === 'PDF' ? theme.colors.onPrimary : '#EF4444'}
+              />
+              <AppText
+                size={11}
+                weight="bold"
+                color={activeFilter === 'PDF' ? theme.colors.onPrimary : theme.colors.textSecondary}
+                style={{ marginLeft: 4 }}>
+                PDF ({pdfCount})
+              </AppText>
+            </UI.PressableScale>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Filter by PDF documents"
+              onPress={() => setActiveFilter('PDF')}
+              style={[
+                styles.filterPill,
+                {
+                  backgroundColor:
+                    activeFilter === 'PDF' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
+                  borderColor: activeFilter === 'PDF' ? theme.colors.primary : theme.colors.outlineVariant,
+                },
+              ]}>
+              <Icon
+                name="file-pdf-box"
+                size={14}
+                color={activeFilter === 'PDF' ? theme.colors.onPrimary : '#EF4444'}
+              />
+              <AppText
+                size={11}
+                weight="bold"
+                color={activeFilter === 'PDF' ? theme.colors.onPrimary : theme.colors.textSecondary}
+                style={{ marginLeft: 4 }}>
+                PDF ({pdfCount})
+              </AppText>
+            </Pressable>
+          )}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Filter by Word documents"
-            onPress={() => setActiveFilter('DOCX')}
-            style={[
-              styles.filterPill,
-              {
-                backgroundColor:
-                  activeFilter === 'DOCX' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
-                borderColor: activeFilter === 'DOCX' ? theme.colors.primary : theme.colors.outlineVariant,
-              },
-            ]}>
-            <Icon
-              name="file-word-box"
-              size={14}
-              color={activeFilter === 'DOCX' ? theme.colors.onPrimary : '#60A5FA'}
-            />
-            <AppText
-              size={11}
-              weight="bold"
-              color={activeFilter === 'DOCX' ? theme.colors.onPrimary : theme.colors.textSecondary}
-              style={{ marginLeft: 4 }}>
-              Word ({docxCount})
-            </AppText>
-          </Pressable>
+          {useNewDesign ? (
+            <UI.PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Filter by Word documents"
+              onPress={() => setActiveFilter('DOCX')}
+              style={[
+                styles.filterPill,
+                {
+                  backgroundColor:
+                    activeFilter === 'DOCX' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
+                  borderColor: activeFilter === 'DOCX' ? theme.colors.primary : theme.colors.outlineVariant,
+                },
+              ]}>
+              <Icon
+                name="file-word-box"
+                size={14}
+                color={activeFilter === 'DOCX' ? theme.colors.onPrimary : '#60A5FA'}
+              />
+              <AppText
+                size={11}
+                weight="bold"
+                color={activeFilter === 'DOCX' ? theme.colors.onPrimary : theme.colors.textSecondary}
+                style={{ marginLeft: 4 }}>
+                Word ({docxCount})
+              </AppText>
+            </UI.PressableScale>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Filter by Word documents"
+              onPress={() => setActiveFilter('DOCX')}
+              style={[
+                styles.filterPill,
+                {
+                  backgroundColor:
+                    activeFilter === 'DOCX' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
+                  borderColor: activeFilter === 'DOCX' ? theme.colors.primary : theme.colors.outlineVariant,
+                },
+              ]}>
+              <Icon
+                name="file-word-box"
+                size={14}
+                color={activeFilter === 'DOCX' ? theme.colors.onPrimary : '#60A5FA'}
+              />
+              <AppText
+                size={11}
+                weight="bold"
+                color={activeFilter === 'DOCX' ? theme.colors.onPrimary : theme.colors.textSecondary}
+                style={{ marginLeft: 4 }}>
+                Word ({docxCount})
+              </AppText>
+            </Pressable>
+          )}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Filter by plain text files"
-            onPress={() => setActiveFilter('TXT')}
-            style={[
-              styles.filterPill,
-              {
-                backgroundColor:
-                  activeFilter === 'TXT' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
-                borderColor: activeFilter === 'TXT' ? theme.colors.primary : theme.colors.outlineVariant,
-              },
-            ]}>
-            <Icon
-              name="file-document-outline"
-              size={14}
-              color={activeFilter === 'TXT' ? theme.colors.onPrimary : '#34D399'}
-            />
-            <AppText
-              size={11}
-              weight="bold"
-              color={activeFilter === 'TXT' ? theme.colors.onPrimary : theme.colors.textSecondary}
-              style={{ marginLeft: 4 }}>
-              Text ({txtCount})
-            </AppText>
-          </Pressable>
+          {useNewDesign ? (
+            <UI.PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Filter by plain text files"
+              onPress={() => setActiveFilter('TXT')}
+              style={[
+                styles.filterPill,
+                {
+                  backgroundColor:
+                    activeFilter === 'TXT' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
+                  borderColor: activeFilter === 'TXT' ? theme.colors.primary : theme.colors.outlineVariant,
+                },
+              ]}>
+              <Icon
+                name="file-document-outline"
+                size={14}
+                color={activeFilter === 'TXT' ? theme.colors.onPrimary : '#34D399'}
+              />
+              <AppText
+                size={11}
+                weight="bold"
+                color={activeFilter === 'TXT' ? theme.colors.onPrimary : theme.colors.textSecondary}
+                style={{ marginLeft: 4 }}>
+                Text ({txtCount})
+              </AppText>
+            </UI.PressableScale>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Filter by plain text files"
+              onPress={() => setActiveFilter('TXT')}
+              style={[
+                styles.filterPill,
+                {
+                  backgroundColor:
+                    activeFilter === 'TXT' ? theme.colors.primary : theme.colors.surfaceContainerHigh,
+                  borderColor: activeFilter === 'TXT' ? theme.colors.primary : theme.colors.outlineVariant,
+                },
+              ]}>
+              <Icon
+                name="file-document-outline"
+                size={14}
+                color={activeFilter === 'TXT' ? theme.colors.onPrimary : '#34D399'}
+              />
+              <AppText
+                size={11}
+                weight="bold"
+                color={activeFilter === 'TXT' ? theme.colors.onPrimary : theme.colors.textSecondary}
+                style={{ marginLeft: 4 }}>
+                Text ({txtCount})
+              </AppText>
+            </Pressable>
+          )}
         </ScrollView>
       </View>
 
@@ -821,17 +980,31 @@ export const FilesScreen: React.FC = () => {
           <DocumentListSkeleton count={5} />
         </View>
       ) : filteredDocs.length === 0 ? (
-        <EmptyState
-          icon="file-upload-outline"
-          title={searchQuery ? 'No matching sources' : 'No sources uploaded yet'}
-          message={
-            searchQuery
-              ? 'Try searching with a different filename.'
-              : 'Add PDF, Word, or text documents (up to 50 MB each) to ground your AI assistant with verified source citations.'
-          }
-          actionLabel="+ Add First Source"
-          onAction={handleUpload}
-        />
+        useNewDesign ? (
+          <UI.EmptyState
+            icon="file-document-outline"
+            title={searchQuery ? 'No matching sources' : 'No sources uploaded yet'}
+            message={
+              searchQuery
+                ? 'Try searching with a different filename.'
+                : 'Add PDF, Word, or text documents (up to 50 MB each) to ground your AI assistant with verified source citations.'
+            }
+            actionLabel="+ Add First Source"
+            onAction={handleUpload}
+          />
+        ) : (
+          <EmptyState
+            icon="file-upload-outline"
+            title={searchQuery ? 'No matching sources' : 'No sources uploaded yet'}
+            message={
+              searchQuery
+                ? 'Try searching with a different filename.'
+                : 'Add PDF, Word, or text documents (up to 50 MB each) to ground your AI assistant with verified source citations.'
+            }
+            actionLabel="+ Add First Source"
+            onAction={handleUpload}
+          />
+        )
       ) : (
         <FlatList
           data={filteredDocs}
@@ -863,82 +1036,161 @@ export const FilesScreen: React.FC = () => {
                     borderColor: theme.colors.outlineVariant,
                   },
                 ]}>
-                <Pressable
-                  onPress={() => {
-                    if (docId) {
-                      appNav.openDocumentViewer({
-                        documentId: docId,
-                        fileName: item.fileName,
-                      });
-                    }
-                  }}
-                  onLongPress={() => setActiveMenuDoc(item)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Document: ${item.fileName}`}
-                  style={styles.docMainPressable}>
-                  {/* Left: Icon Box */}
-                  <View style={[styles.docIconBox, { backgroundColor: typeInfo.bgColor }]}>
-                    <Icon name={typeInfo.icon} size={20} color={typeInfo.color} />
-                  </View>
-
-                  {/* Middle: Title & Metadata */}
-                  <View style={styles.docInfoCol}>
-                    <AppText weight="bold" size={13} numberOfLines={1} style={{ color: theme.colors.textPrimary }}>
-                      {item.fileName}
-                    </AppText>
-                    <View style={styles.docMetaRow}>
-                      <StatusChip state={docStateFromStatus(item.status, Boolean(item.backendId))} />
-                      <AppText size={11} color={theme.colors.textSecondary}>
-                        • {typeInfo.label}
-                      </AppText>
-                      {item.size > 0 ? (
-                        <AppText size={11} color={theme.colors.textSecondary}>
-                          • {formatBytes(item.size)}
-                        </AppText>
-                      ) : null}
-                      {item.totalChunks ? (
-                        <AppText size={11} color={theme.colors.textSecondary}>
-                          • {item.totalChunks} chunks
-                        </AppText>
-                      ) : null}
+                {useNewDesign ? (
+                  <UI.PressableScale
+                    onPress={() => {
+                      if (docId) {
+                        appNav.openDocumentViewer({
+                          documentId: docId,
+                          fileName: item.fileName,
+                        });
+                      }
+                    }}
+                    onLongPress={() => setActiveMenuDoc(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Document: ${item.fileName}`}
+                    style={styles.docMainPressable}>
+                    {/* Left: Icon Box */}
+                    <View style={[styles.docIconBox, { backgroundColor: typeInfo.bgColor }]}>
+                      <Icon name={typeInfo.icon} size={20} color={typeInfo.color} />
                     </View>
-                  </View>
-                </Pressable>
 
-                {/* Right: Inline Ask Pill & 3-Dots Menu */}
-                <View style={styles.docRightActions}>
+                    {/* Middle: Title & Metadata */}
+                    <View style={styles.docInfoCol}>
+                      <AppText weight="bold" size={13} numberOfLines={1} style={{ color: theme.colors.textPrimary }}>
+                        {item.fileName}
+                      </AppText>
+                      <View style={styles.docMetaRow}>
+                        <StatusChip state={docStateFromStatus(item.status, Boolean(item.backendId))} />
+                        <AppText size={11} color={theme.colors.textSecondary}>
+                          • {typeInfo.label}
+                        </AppText>
+                        {item.size > 0 ? (
+                          <AppText size={11} color={theme.colors.textSecondary}>
+                            • {formatBytes(item.size)}
+                          </AppText>
+                        ) : null}
+                        {item.totalChunks ? (
+                          <AppText size={11} color={theme.colors.textSecondary}>
+                            • {item.totalChunks} chunks
+                          </AppText>
+                        ) : null}
+                      </View>
+                    </View>
+                  </UI.PressableScale>
+                ) : (
                   <Pressable
                     onPress={() => {
                       if (docId) {
-                        appNav.openChat('', docId);
-                      } else {
-                        appNav.openChat();
+                        appNav.openDocumentViewer({
+                          documentId: docId,
+                          fileName: item.fileName,
+                        });
                       }
                     }}
-                    hitSlop={6}
-                    style={[
-                      styles.inlineAskPill,
-                      {
-                        backgroundColor: `${theme.colors.primary}18`,
-                        borderColor: `${theme.colors.primary}33`,
-                      },
-                    ]}
+                    onLongPress={() => setActiveMenuDoc(item)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Ask AI about ${item.fileName}`}>
-                    <Icon name="chat-processing-outline" size={12} color={theme.colors.primary} />
-                    <AppText size={11} weight="bold" color={theme.colors.primary} style={{ marginLeft: 3 }}>
-                      Ask
-                    </AppText>
-                  </Pressable>
+                    accessibilityLabel={`Document: ${item.fileName}`}
+                    style={styles.docMainPressable}>
+                    {/* Left: Icon Box */}
+                    <View style={[styles.docIconBox, { backgroundColor: typeInfo.bgColor }]}>
+                      <Icon name={typeInfo.icon} size={20} color={typeInfo.color} />
+                    </View>
 
-                  <Pressable
-                    onPress={() => setActiveMenuDoc(item)}
-                    hitSlop={8}
-                    style={[styles.threeDotsBtnCompact, { backgroundColor: theme.colors.surfaceContainerHigh }]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Options for ${item.fileName}`}>
-                    <Icon name="dots-vertical" size={16} color={theme.colors.textSecondary} />
+                    {/* Middle: Title & Metadata */}
+                    <View style={styles.docInfoCol}>
+                      <AppText weight="bold" size={13} numberOfLines={1} style={{ color: theme.colors.textPrimary }}>
+                        {item.fileName}
+                      </AppText>
+                      <View style={styles.docMetaRow}>
+                        <StatusChip state={docStateFromStatus(item.status, Boolean(item.backendId))} />
+                        <AppText size={11} color={theme.colors.textSecondary}>
+                          • {typeInfo.label}
+                        </AppText>
+                        {item.size > 0 ? (
+                          <AppText size={11} color={theme.colors.textSecondary}>
+                            • {formatBytes(item.size)}
+                          </AppText>
+                        ) : null}
+                        {item.totalChunks ? (
+                          <AppText size={11} color={theme.colors.textSecondary}>
+                            • {item.totalChunks} chunks
+                          </AppText>
+                        ) : null}
+                      </View>
+                    </View>
                   </Pressable>
+                )}
+
+                {/* Right: Inline Ask Pill & 3-Dots Menu */}
+                <View style={styles.docRightActions}>
+                  {useNewDesign ? (
+                    <UI.PressableScale
+                      onPress={() => {
+                        if (docId) {
+                          appNav.openChat('', docId);
+                        } else {
+                          appNav.openChat();
+                        }
+                      }}
+                      style={[
+                        styles.inlineAskPill,
+                        {
+                          backgroundColor: `${theme.colors.primary}18`,
+                          borderColor: `${theme.colors.primary}33`,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ask AI about ${item.fileName}`}>
+                      <Icon name="chat-processing-outline" size={12} color={theme.colors.primary} />
+                      <AppText size={11} weight="bold" color={theme.colors.primary} style={{ marginLeft: 3 }}>
+                        Ask
+                      </AppText>
+                    </UI.PressableScale>
+                  ) : (
+                    <Pressable
+                      onPress={() => {
+                        if (docId) {
+                          appNav.openChat('', docId);
+                        } else {
+                          appNav.openChat();
+                        }
+                      }}
+                      hitSlop={6}
+                      style={[
+                        styles.inlineAskPill,
+                        {
+                          backgroundColor: `${theme.colors.primary}18`,
+                          borderColor: `${theme.colors.primary}33`,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ask AI about ${item.fileName}`}>
+                      <Icon name="chat-processing-outline" size={12} color={theme.colors.primary} />
+                      <AppText size={11} weight="bold" color={theme.colors.primary} style={{ marginLeft: 3 }}>
+                        Ask
+                      </AppText>
+                    </Pressable>
+                  )}
+
+                  {useNewDesign ? (
+                    <UI.PressableScale
+                      onPress={() => setActiveMenuDoc(item)}
+                      style={[styles.threeDotsBtnCompact, { backgroundColor: theme.colors.surfaceContainerHigh }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Options for ${item.fileName}`}>
+                      <Icon name="dots-vertical" size={16} color={theme.colors.textSecondary} />
+                    </UI.PressableScale>
+                  ) : (
+                    <Pressable
+                      onPress={() => setActiveMenuDoc(item)}
+                      hitSlop={8}
+                      style={[styles.threeDotsBtnCompact, { backgroundColor: theme.colors.surfaceContainerHigh }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Options for ${item.fileName}`}>
+                      <Icon name="dots-vertical" size={16} color={theme.colors.textSecondary} />
+                    </Pressable>
+                  )}
                 </View>
               </View>
             );
@@ -1107,6 +1359,7 @@ export const FilesScreen: React.FC = () => {
         onCancel={() => setPendingDelete(null)}
       />
     </Screen>
+    </UI.ErrorBoundary>
   );
 };
 

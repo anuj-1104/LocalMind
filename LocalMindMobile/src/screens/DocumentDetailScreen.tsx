@@ -27,6 +27,8 @@ import {useAppNavigation} from '../hooks/useAppNavigation';
 import {useTheme} from '../theme/useTheme';
 import {spacing, radius} from '../theme/spacing';
 import {getFileTypeInfo} from '../utils/fileIcons';
+import * as UI from '../components/ui';
+import {useSettingsStore} from '../store/settingsStore';
 import type {MainStackParamList} from '../navigation/MainStack';
 import type {
   AskDocumentResponse,
@@ -41,6 +43,7 @@ export const DocumentDetailScreen: React.FC = () => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const isDark = theme.dark;
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
   const appNav = useAppNavigation();
   const route = useRoute<Route>();
   const {documentId, fileName, status} = route.params ?? {};
@@ -293,18 +296,30 @@ export const DocumentDetailScreen: React.FC = () => {
     }
   };
 
+  const PressableComp = useNewDesign ? UI.PressableScale : Pressable;
+  const ButtonComp = useNewDesign ? UI.Button : Button;
+
   if (loading) return <LoadingView />;
 
   return (
-    <Screen scroll contentContainerStyle={[styles.container, {paddingBottom: Math.max(insets.bottom + 40, 60)}]}>
+    <UI.ErrorBoundary name="DocumentDetailScreen">
+      <Screen scroll contentContainerStyle={[styles.container, {paddingBottom: Math.max(insets.bottom + 40, 60)}]}>
       {/* Studio Header Badge */}
       <View style={styles.studioBadgeRow}>
-        <View style={[styles.studioBadge, {backgroundColor: `${theme.colors.primary}18`, borderColor: `${theme.colors.primary}33`}]}>
-          <Icon name="creation" size={11} color={theme.colors.primary} />
-          <AppText size={10} weight="bold" color={theme.colors.primary}>
-            SOURCE INSPECTOR
-          </AppText>
-        </View>
+        {useNewDesign ? (
+          <UI.Badge
+            label="SOURCE INSPECTOR"
+            tone="info"
+            size="sm"
+          />
+        ) : (
+          <View style={[styles.studioBadge, {backgroundColor: `${theme.colors.primary}18`, borderColor: `${theme.colors.primary}33`}]}>
+            <Icon name="creation" size={11} color={theme.colors.primary} />
+            <AppText size={10} weight="bold" color={theme.colors.primary}>
+              SOURCE INSPECTOR
+            </AppText>
+          </View>
+        )}
       </View>
 
       {/* Studio Hero Card */}
@@ -337,24 +352,23 @@ export const DocumentDetailScreen: React.FC = () => {
 
       {/* Main Actions Grid */}
       <View style={styles.buttonGrid}>
-        <Pressable
+        <PressableComp
           onPress={() => {
             if (documentId) {
               appNav.openChat('', documentId);
             }
           }}
-          style={({pressed}) => [
+          style={[
             styles.actionBtn,
             {backgroundColor: `${theme.colors.primary}18`, borderColor: `${theme.colors.primary}33`, borderWidth: 1},
-            pressed && {opacity: 0.8},
           ]}>
           <Icon name="chat-processing-outline" size={20} color={theme.colors.primary} />
           <AppText size={13} weight="bold" color={theme.colors.primary} style={{marginTop: 6}}>
             ✦ Chat with Source
           </AppText>
-        </Pressable>
+        </PressableComp>
 
-        <Pressable
+        <PressableComp
           onPress={() => {
             if (documentId) {
               appNav.openSlides({
@@ -365,31 +379,29 @@ export const DocumentDetailScreen: React.FC = () => {
               });
             }
           }}
-          style={({pressed}) => [
+          style={[
             styles.actionBtn,
             {backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7', borderColor: theme.colors.outlineVariant, borderWidth: 1},
-            pressed && {opacity: 0.8},
           ]}>
           <Icon name="cards-outline" size={20} color="#F59E0B" />
           <AppText size={13} weight="bold" color={isDark ? '#FBBF24' : '#78350F'} style={{marginTop: 6}}>
             🗂️ Study Flashcards
           </AppText>
-        </Pressable>
+        </PressableComp>
 
-        <Pressable
+        <PressableComp
           onPress={handleViewOnline}
-          style={({pressed}) => [
+          style={[
             styles.actionBtn,
             {backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant, borderWidth: 1},
-            pressed && {opacity: 0.8},
           ]}>
           <Icon name="eye-outline" size={20} color={theme.colors.textPrimary} />
           <AppText size={13} weight="bold" color={theme.colors.textPrimary} style={{marginTop: 6}}>
             View Document
           </AppText>
-        </Pressable>
+        </PressableComp>
 
-        <Pressable
+        <PressableComp
           onPress={() => {
             if (documentId) {
               appNav.openSlides({
@@ -399,24 +411,22 @@ export const DocumentDetailScreen: React.FC = () => {
               });
             }
           }}
-          style={({pressed}) => [
+          style={[
             styles.actionBtn,
             {backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant, borderWidth: 1},
-            pressed && {opacity: 0.8},
           ]}>
           <Icon name="presentation-play" size={20} color={theme.colors.primary} />
           <AppText size={13} weight="bold" color={theme.colors.primary} style={{marginTop: 6}}>
             AI Slides Deck
           </AppText>
-        </Pressable>
+        </PressableComp>
 
-        <Pressable
+        <PressableComp
           onPress={handleDownload}
           disabled={isDownloading}
-          style={({pressed}) => [
+          style={[
             styles.actionBtn,
             {backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant, borderWidth: 1},
-            pressed && {opacity: 0.8},
           ]}>
           {isDownloading ? (
             <ActivityIndicator size="small" color={theme.colors.primary} />
@@ -426,28 +436,26 @@ export const DocumentDetailScreen: React.FC = () => {
           <AppText size={13} weight="bold" color={theme.colors.textPrimary} style={{marginTop: 6}}>
             {isDownloading ? 'Downloading...' : 'Download File'}
           </AppText>
-        </Pressable>
+        </PressableComp>
 
-        <Pressable
+        <PressableComp
           onPress={() => void doExport()}
-          style={({pressed}) => [
+          style={[
             styles.actionBtn,
             {backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant, borderWidth: 1},
-            pressed && {opacity: 0.8},
           ]}>
           <Icon name="file-export-outline" size={20} color={theme.colors.textPrimary} />
           <AppText size={13} weight="bold" color={theme.colors.textPrimary} style={{marginTop: 6}}>
             Export Markdown
           </AppText>
-        </Pressable>
+        </PressableComp>
 
-        <Pressable
+        <PressableComp
           onPress={() => void handleSummarize()}
           disabled={isSummarizing}
-          style={({pressed}) => [
+          style={[
             styles.actionBtn,
             {backgroundColor: isDark ? 'rgba(14, 165, 233, 0.15)' : '#E0F2FE', borderColor: '#0EA5E944', borderWidth: 1},
-            pressed && {opacity: 0.8},
           ]}>
           {isSummarizing ? (
             <ActivityIndicator size="small" color="#0EA5E9" />
@@ -457,12 +465,12 @@ export const DocumentDetailScreen: React.FC = () => {
           <AppText size={13} weight="bold" color="#0EA5E9" style={{marginTop: 6}}>
             {isSummarizing ? 'Summarizing...' : '✦ Summarize Doc'}
           </AppText>
-        </Pressable>
+        </PressableComp>
       </View>
 
       {/* Quick Analysis & Extraction */}
       <View style={styles.extractionRow}>
-        <Button
+        <ButtonComp
           title="Extract Tables & Entities"
           variant="tonal"
           onPress={() => void loadDetails()}
@@ -511,7 +519,7 @@ export const DocumentDetailScreen: React.FC = () => {
         onChangeText={setQuestion}
         placeholder="What would you like to know about this file?"
       />
-      <Button
+      <ButtonComp
         title={isAsking ? 'Thinking...' : 'Ask Document'}
         disabled={isAsking}
         onPress={() => void ask()}
@@ -662,7 +670,7 @@ export const DocumentDetailScreen: React.FC = () => {
               </AppText>
             </ScrollView>
             <View style={{marginTop: spacing.md}}>
-              <Button
+              <ButtonComp
                 title="Copy Markdown to Clipboard"
                 variant="tonal"
                 onPress={() => {
@@ -684,7 +692,7 @@ export const DocumentDetailScreen: React.FC = () => {
         </AppText>
       ) : null}
 
-      <Button
+      <ButtonComp
         title="Delete Document"
         variant="danger"
         onPress={() => setConfirmDelete(true)}
@@ -700,6 +708,7 @@ export const DocumentDetailScreen: React.FC = () => {
         onCancel={() => setConfirmDelete(false)}
       />
     </Screen>
+    </UI.ErrorBoundary>
   );
 };
 

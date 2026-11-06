@@ -110,6 +110,12 @@ jest.mock('react-native-webview', () => {
   };
 });
 
+jest.mock('react-native-pdf', () => {
+  const React = require('react');
+  const {View} = require('react-native');
+  return (props: any) => React.createElement(View, props);
+});
+
 jest.mock('react-native-linear-gradient', () => {
   const React = require('react');
   const {View} = require('react-native');

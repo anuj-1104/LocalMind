@@ -34,6 +34,8 @@ import {useAppNavigation} from '../hooks/useAppNavigation';
 import {useTheme} from '../theme/useTheme';
 import {spacing, radius, elevation} from '../theme/spacing';
 import {getFileTypeInfo} from '../utils/fileIcons';
+import * as UI from '../components/ui';
+import {useSettingsStore} from '../store/settingsStore';
 import type {MainStackParamList} from '../navigation/MainStack';
 
 type Route = RouteProp<MainStackParamList, 'DocumentViewer'>;
@@ -41,9 +43,12 @@ type Route = RouteProp<MainStackParamList, 'DocumentViewer'>;
 export const DocumentViewerScreen: React.FC = () => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const useNewDesign = useSettingsStore(s => s.useNewDesign);
   const appNav = useAppNavigation();
   const route = useRoute<Route>();
   const {documentId, fileName, initialPage, snippet} = route.params ?? {};
+
+  const PressableComp = useNewDesign ? UI.PressableScale : Pressable;
 
   const webViewRef = useRef<any>(null);
   const [fileUrl, setFileUrl] = useState<string>('');
@@ -155,6 +160,7 @@ export const DocumentViewerScreen: React.FC = () => {
   };
 
   return (
+    <UI.ErrorBoundary name="DocumentViewerScreen">
     <Screen style={{backgroundColor: theme.colors.background}}>
       {/* Top Navigation & Controls Header */}
       <View
@@ -180,15 +186,15 @@ export const DocumentViewerScreen: React.FC = () => {
 
         {/* Right Tools: Refresh, Copy URL, Download */}
         <View style={styles.topBarTools}>
-          <Pressable onPress={reloadWebView} hitSlop={6} style={styles.toolBtn}>
+          <PressableComp onPress={reloadWebView} hitSlop={6} style={styles.toolBtn}>
             <Icon name="refresh" size={20} color={theme.colors.textSecondary} />
-          </Pressable>
+          </PressableComp>
 
-          <Pressable onPress={handleCopyLink} hitSlop={6} style={styles.toolBtn}>
+          <PressableComp onPress={handleCopyLink} hitSlop={6} style={styles.toolBtn}>
             <Icon name="content-copy" size={18} color={theme.colors.textSecondary} />
-          </Pressable>
+          </PressableComp>
 
-          <Pressable
+          <PressableComp
             onPress={requestDownload}
             disabled={isDownloading}
             hitSlop={6}
@@ -199,7 +205,7 @@ export const DocumentViewerScreen: React.FC = () => {
             ) : (
               <Icon name="download-outline" size={20} color={theme.colors.textSecondary} />
             )}
-          </Pressable>
+          </PressableComp>
         </View>
       </View>
 
@@ -391,7 +397,7 @@ export const DocumentViewerScreen: React.FC = () => {
             ...elevation(3, theme.colors.shadow),
           },
         ]}>
-        <Pressable
+        <PressableComp
           onPress={() => {
             if (documentId) {
               appNav.openDocumentDetail({
@@ -405,9 +411,9 @@ export const DocumentViewerScreen: React.FC = () => {
           <AppText weight="medium" size={13} style={{marginLeft: 6}}>
             Read Details
           </AppText>
-        </Pressable>
+        </PressableComp>
 
-        <Pressable
+        <PressableComp
           onPress={() => {
             if (documentId) {
               appNav.openChat('', documentId);
@@ -418,7 +424,7 @@ export const DocumentViewerScreen: React.FC = () => {
           <AppText weight="bold" size={13} color="#FFFFFF" style={{marginLeft: 8}}>
             ✦ Ask AI
           </AppText>
-        </Pressable>
+        </PressableComp>
       </View>
 
       {/* Download confirmation — never downloads without the user's explicit "Yes". */}
@@ -433,6 +439,7 @@ export const DocumentViewerScreen: React.FC = () => {
         onCancel={() => setShowDownloadDialog(false)}
       />
     </Screen>
+    </UI.ErrorBoundary>
   );
 };
 
