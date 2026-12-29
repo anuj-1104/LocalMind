@@ -274,7 +274,7 @@ export const VoiceNotesScreen: React.FC = () => {
 
       {/* ── Immersive Multi-Stop Atmospheric Gradient ── */}
       <LinearGradient
-        colors={['#14141B', '#0F1015', '#0B0B0F']}
+        colors={['#0F172A', '#0B0F19', '#0B0F19']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFillObject}
@@ -426,7 +426,7 @@ export const VoiceNotesScreen: React.FC = () => {
                       void askVoiceQuestion(chipPrompt);
                     }}
                     style={styles.suggestionChip}>
-                    <Icon name="sparkles" size={13} color="#C4BAFF" />
+                    <Icon name="creation" size={13} color="#C4BAFF" />
                     <AppText style={styles.suggestionChipText} weight="medium">
                       {chipPrompt}
                     </AppText>

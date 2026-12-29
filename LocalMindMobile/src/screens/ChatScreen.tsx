@@ -26,7 +26,6 @@ import {
 
   NativeScrollEvent,
 
-  Image,
 
   NativeSyntheticEvent,
 
@@ -144,9 +143,10 @@ const ChatScreenContent: React.FC = () => {
   const displayName = (localUser?.name || me?.full_name || me?.name || user?.name || 'You').trim();
 
   const isInsideTab = Boolean(
-    typeof navigation?.getParent === 'function' &&
-    typeof navigation.getParent()?.getState === 'function' &&
-    navigation.getParent()?.getState()?.type === 'tab',
+    (typeof navigation?.getState === 'function' && navigation.getState()?.type === 'tab') ||
+    (typeof navigation?.getParent === 'function' &&
+      typeof navigation.getParent()?.getState === 'function' &&
+      navigation.getParent()?.getState()?.type === 'tab'),
   );
 
 
@@ -188,6 +188,11 @@ const ChatScreenContent: React.FC = () => {
   const [streamState, setStreamState] = useState<ChatState>(ChatState.IDLE);
 
   const [attachedDoc, setAttachedDoc] = useState<DocumentInfo | null>(null);
+  const attachedDocRef = useRef<DocumentInfo | null>(null);
+  const updateAttachedDoc = useCallback((doc: DocumentInfo | null) => {
+    attachedDocRef.current = doc;
+    setAttachedDoc(doc);
+  }, []);
 
   const [docOptions, setDocOptions] = useState<DocumentInfo[]>([]);
 
@@ -512,7 +517,7 @@ const ChatScreenContent: React.FC = () => {
 
 
 
-  const startNewChat = useCallback((initialPrompt = '') => {
+  const startNewChat = useCallback((initialPrompt = '', preserveAttachment = false) => {
 
     handleRef.current?.cancel();
 
@@ -520,7 +525,9 @@ const ChatScreenContent: React.FC = () => {
 
     conversationIdRef.current = null;
 
-    setAttachedDoc(null);
+    if (!preserveAttachment) {
+      updateAttachedDoc(null);
+    }
 
     setStreamState(ChatState.IDLE);
 
@@ -536,7 +543,41 @@ const ChatScreenContent: React.FC = () => {
 
     setShowScrollBottom(false);
 
-  }, []);
+  }, [updateAttachedDoc]);
+
+  const handleExportTranscript = useCallback(async () => {
+    if (messages.length === 0) {
+      toast.info('No messages to export yet.');
+      return;
+    }
+    hapticFeedback.lightTick();
+    try {
+      const title = attachedDoc?.original_filename || 'LocalMind AI Chat';
+      let md = `# ${title}\n*Exported from LocalMind Sovereign AI on ${new Date().toLocaleString()}*\n\n---\n\n`;
+      messages.forEach(m => {
+        if (m.isWelcome) return;
+        const role = m.isUser ? '👤 User' : '🤖 LocalMind AI';
+        const time = m.timestamp
+          ? new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : '';
+        const timeStr = time ? ` (${time})` : '';
+        md += `### ${role}${timeStr}\n\n${(m.message || '').trim()}\n\n`;
+        if (m.sources && m.sources.length > 0) {
+          md +=
+            '*Sources:*\n' +
+            m.sources.map(s => `• ${s.original_filename || 'Document'} (p. ${s.page || 1})`).join('\n') +
+            '\n\n';
+        }
+        md += '---\n\n';
+      });
+      await Share.share({
+        title: `Transcript: ${title}`,
+        message: md,
+      });
+    } catch {
+      // safe fallback
+    }
+  }, [messages, attachedDoc, toast]);
 
 
 
@@ -558,7 +599,7 @@ const ChatScreenContent: React.FC = () => {
 
   useEffect(() => {
 
-    if (conversationId) {
+    if (conversationId && conversationId > 0) {
 
       // Load specific existing conversation
 
@@ -606,13 +647,15 @@ const ChatScreenContent: React.FC = () => {
 
       // Start a fresh, clean chat session (skip when auto actions handle it)
 
-      startNewChat(initialPrompt ?? '');
+      startNewChat(initialPrompt ?? '', Boolean(documentId));
 
     }
 
 
 
     if (documentId) {
+
+      updateAttachedDoc({ document_id: documentId, original_filename: 'Attached document' });
 
       void (async () => {
 
@@ -628,13 +671,13 @@ const ChatScreenContent: React.FC = () => {
 
         } catch {}
 
-        setAttachedDoc({ document_id: documentId, original_filename: filename });
+        updateAttachedDoc({ document_id: documentId, original_filename: filename });
 
       })();
 
     }
 
-  }, [conversationId, documentId, initialPrompt, autoSend, startVoice, navigationKey, startNewChat, scrollToBottom]);
+  }, [conversationId, documentId, initialPrompt, autoSend, startVoice, navigationKey, startNewChat, scrollToBottom, updateAttachedDoc]);
 
 
 
@@ -857,7 +900,7 @@ const ChatScreenContent: React.FC = () => {
 
 
 
-    const docId = attachedDoc?.document_id ?? null;
+    const docId = attachedDocRef.current?.document_id ?? attachedDoc?.document_id ?? null;
 
     const mode = docId ? ChatMode.RAG : ChatMode.AUTO;
 
@@ -1543,7 +1586,7 @@ const ChatScreenContent: React.FC = () => {
       },
     });
     await speechService.start();
-  }, [input, isListening]);;
+  }, [input, isListening]);
 
 
 
@@ -1563,7 +1606,7 @@ const ChatScreenContent: React.FC = () => {
 
         const prompt = params.initialPrompt;
 
-        startNewChat('');
+        startNewChat('', Boolean(params?.documentId));
 
         const timer = setTimeout(() => {
 
@@ -1581,7 +1624,7 @@ const ChatScreenContent: React.FC = () => {
 
         if (navKey) autoActionKeyRef.current = navKey;
 
-        startNewChat('');
+        startNewChat('', Boolean(params?.documentId));
 
         const timer = setTimeout(() => {
 
@@ -1593,7 +1636,7 @@ const ChatScreenContent: React.FC = () => {
 
       }
 
-    }, [params?.key, params?.autoSend, params?.initialPrompt, params?.startVoice, send, startNewChat, toggleListening]),
+    }, [params?.key, params?.autoSend, params?.initialPrompt, params?.startVoice, params?.documentId, send, startNewChat, toggleListening]),
 
   );
 
@@ -1667,7 +1710,7 @@ const ChatScreenContent: React.FC = () => {
 
 
 
-  const canGoBack = Boolean(navigation.canGoBack?.());
+  const canGoBack = !isInsideTab && Boolean(navigation.canGoBack?.());
 
 
 
@@ -1889,6 +1932,17 @@ const ChatScreenContent: React.FC = () => {
 
           </Pressable>
 
+          {messages.length > 0 && (
+            <Pressable
+              onPress={() => void handleExportTranscript()}
+              hitSlop={10}
+              style={[styles.newChatBtn, { backgroundColor: theme.colors.surfaceContainerHigh }]}
+              accessibilityRole="button"
+              accessibilityLabel="Export Chat Transcript">
+              <Icon name="share-variant-outline" size={19} color={theme.colors.textSecondary} />
+            </Pressable>
+          )}
+
         </View>
 
       </View>
@@ -1949,30 +2003,28 @@ const ChatScreenContent: React.FC = () => {
 
               <View style={styles.suggestionGrid}>
 
-                <Pressable
+                <PressableScale
+                  containerStyle={styles.suggestionCardWrap}
                   onPress={() => void send('Provide an in-depth analysis of the core concepts, topics, and structures discussed in our documents.')}
-                  style={({ pressed }) => [
+                  style={[
                     styles.suggestionCard,
                     { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-                    pressed && { opacity: 0.8 },
                   ]}>
                   <View style={[styles.oneClickBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : `${theme.colors.primary}18` }]}>
                     <Icon name="lightning-bolt" size={10} color={theme.dark ? theme.colors.textSecondary : theme.colors.primary} />
                     <AppText size={9} weight="bold" color={theme.dark ? theme.colors.textSecondary : theme.colors.primary}>Analysis</AppText>
                   </View>
-                  <Icon name="text-box-search-outline" size={20} color={theme.dark ? theme.colors.primary : theme.colors.primary} />
+                  <Icon name="text-box-search-outline" size={20} color={theme.colors.primary} />
                   <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Deep Analysis</AppText>
                   <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Core concepts & findings</AppText>
-                </Pressable>
+                </PressableScale>
 
-
-
-                <Pressable
+                <PressableScale
+                  containerStyle={styles.suggestionCardWrap}
                   onPress={() => void send('Explain the key concepts from our material in clear, intuitive terms with practical examples.')}
-                  style={({ pressed }) => [
+                  style={[
                     styles.suggestionCard,
                     { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-                    pressed && { opacity: 0.8 },
                   ]}>
                   <View style={[styles.oneClickBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : '#0EA5E918' }]}>
                     <Icon name="lightning-bolt" size={10} color={theme.dark ? theme.colors.textSecondary : '#0EA5E9'} />
@@ -1981,16 +2033,14 @@ const ChatScreenContent: React.FC = () => {
                   <Icon name="lightbulb-on-outline" size={20} color={theme.dark ? theme.colors.textPrimary : '#0EA5E9'} />
                   <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Explain Clearly</AppText>
                   <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Intuitive breakdown</AppText>
-                </Pressable>
+                </PressableScale>
 
-
-
-                <Pressable
+                <PressableScale
+                  containerStyle={styles.suggestionCardWrap}
                   onPress={() => void send('Extract all actionable next steps, recommendations, and execution priorities from the material.')}
-                  style={({ pressed }) => [
+                  style={[
                     styles.suggestionCard,
                     { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-                    pressed && { opacity: 0.8 },
                   ]}>
                   <View style={[styles.oneClickBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : '#10B98118' }]}>
                     <Icon name="lightning-bolt" size={10} color={theme.dark ? theme.colors.textSecondary : '#10B981'} />
@@ -1999,39 +2049,23 @@ const ChatScreenContent: React.FC = () => {
                   <Icon name="checkbox-marked-circle-outline" size={20} color={theme.dark ? theme.colors.textPrimary : '#10B981'} />
                   <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Action Plan</AppText>
                   <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Next steps & priorities</AppText>
-                </Pressable>
+                </PressableScale>
 
-
-
-                <Pressable
-
+                <PressableScale
+                  containerStyle={styles.suggestionCardWrap}
                   onPress={() => void send('Extract the top 5 high-impact takeaways and actionable next steps from the material.')}
-
-                  style={({ pressed }) => [
-
+                  style={[
                     styles.suggestionCard,
-
                     { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-
-                    pressed && { opacity: 0.8 },
-
                   ]}>
-
                   <View style={[styles.oneClickBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : '#EC489918' }]}>
-
                     <Icon name="lightning-bolt" size={10} color={theme.dark ? theme.colors.textSecondary : '#EC4899'} />
-
-                    <AppText size={9} weight="bold" color={theme.dark ? theme.colors.textSecondary : '#EC4899'}>Actionable</AppText>
-
+                    <AppText size={9} weight="bold" color={theme.dark ? theme.colors.textSecondary : '#EC4899'}>Essential</AppText>
                   </View>
-
                   <Icon name="creation" size={20} color={theme.dark ? theme.colors.textPrimary : '#EC4899'} />
-
                   <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Key Takeaways</AppText>
-
                   <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Essential insights & steps</AppText>
-
-                </Pressable>
+                </PressableScale>
 
               </View>
 
@@ -2064,7 +2098,10 @@ const ChatScreenContent: React.FC = () => {
 
                 style={styles.flex}
 
-                contentContainerStyle={styles.listContent}
+                contentContainerStyle={[
+                  styles.listContent,
+                  { paddingBottom: attachedDoc ? 28 : 16 },
+                ]}
 
                 onScroll={handleScroll}
 
@@ -2188,7 +2225,7 @@ const ChatScreenContent: React.FC = () => {
 
           onOpenAttach={() => void openAttachDialog()}
 
-          onDetachDoc={() => setAttachedDoc(null)}
+          onDetachDoc={() => updateAttachedDoc(null)}
 
           hasMessages={messages.length > 0}
 
@@ -2264,7 +2301,7 @@ const ChatScreenContent: React.FC = () => {
 
                     onPress={() => {
 
-                      setAttachedDoc(doc);
+                      updateAttachedDoc(doc);
 
                       setShowDocPicker(false);
 
@@ -2752,13 +2789,19 @@ const styles = StyleSheet.create({
 
   },
 
+  suggestionCardWrap: {
+    width: '48%',
+  },
+
   suggestionCard: {
 
-    width: '48%',
+    width: '100%',
 
     padding: 12,
 
-    borderRadius: 14,
+    borderRadius: 16,
+
+    borderCurve: 'continuous',
 
     borderWidth: 1,
 

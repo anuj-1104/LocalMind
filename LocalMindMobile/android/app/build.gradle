@@ -11,6 +11,7 @@ react {
     // makes the debug build embed its JS bundle in assets so the app runs
     // standalone. Dev support (HMR/reload) remains available when Metro is up.
     debuggableVariants = []
+    hermesCommand = "$rootDir/../scripts/hermes-shim.bat"
 }
 
 /**
@@ -83,4 +84,10 @@ dependencies {
     // Notification listener native module support.
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.facebook.fbjni:fbjni")
+
+    if (hermesEnabled.toBoolean()) {
+        implementation("com.facebook.react:hermes-android")
+    } else {
+        implementation("org.webkit:android-jsc:+")
+    }
 }

@@ -4,20 +4,35 @@
 import {apiClient} from './client';
 import {ENDPOINTS} from '../constants/endpoints';
 import {ANALYSIS} from '../constants/storage';
+import {
+  isNetworkError,
+  isOfflineSession,
+  searchLocalDocuments,
+} from '../services/offlineFallback';
 import type {ApiResponse} from '../types/api';
 import type {SearchResponse} from '../types/api-models';
 
 export const SearchApi = {
   async globalSearch(query: string): Promise<SearchResponse> {
-    const res = await apiClient.post<ApiResponse<SearchResponse>>(ENDPOINTS.search.global, {
-      query,
-      top_k: ANALYSIS.searchTopK,
-      similarity_threshold: ANALYSIS.searchThreshold,
-    });
-    if (!res.data.success || !res.data.data) {
-      throw new Error(res.data.message || 'Search request failed');
+    if (await isOfflineSession()) {
+      return searchLocalDocuments(query);
     }
-    return res.data.data;
+    try {
+      const res = await apiClient.post<ApiResponse<SearchResponse>>(ENDPOINTS.search.global, {
+        query,
+        top_k: ANALYSIS.searchTopK,
+        similarity_threshold: ANALYSIS.searchThreshold,
+      });
+      if (!res.data.success || !res.data.data) {
+        throw new Error(res.data.message || 'Search request failed');
+      }
+      return res.data.data;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return searchLocalDocuments(query);
+      }
+      throw err;
+    }
   },
 
   async optimizeVectorIndex(): Promise<Record<string, unknown>> {

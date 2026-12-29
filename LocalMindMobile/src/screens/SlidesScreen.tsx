@@ -29,7 +29,7 @@ import { Button } from '../components/Button';
 import { PressableScale } from '../components/PressableScale';
 import { AudioWaveform } from '../components/AudioWaveform';
 import { SlidesService, cleanSlideText, type SlideDeck, type SlideItem } from '../services/slidesService';
-import { speakText, stopSpeaking } from '../services/tts';
+import { speakText, stopSpeaking, subscribeTtsState } from '../services/tts';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing, elevation } from '../theme/spacing';
 import { useToast } from '../context/ToastContext';
@@ -69,11 +69,46 @@ export const SlidesScreen: React.FC = () => {
   const cardScale = useSharedValue(1);
   const slideOpacity = useSharedValue(1);
   const cardTranslateX = useSharedValue(0);
+  const flipRotation = useSharedValue(0);
+  const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+
+  const toggleFlashcardReveal = useCallback(
+    (nextState?: boolean) => {
+      const target = nextState ?? !isAnswerRevealed;
+      if (target === isAnswerRevealed) return;
+      hapticFeedback.lightTick();
+      if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
+      flipRotation.value = withTiming(90, { duration: 150 });
+      flipTimerRef.current = setTimeout(() => {
+        setIsAnswerRevealed(target);
+        flipRotation.value = -90;
+        flipRotation.value = withTiming(0, { duration: 180 });
+      }, 150);
+    },
+    [isAnswerRevealed, flipRotation],
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const unsub = subscribeTtsState(state => {
+      if (!state.isSpeaking) {
+        setIsSpeaking(false);
+      }
+    });
+    return () => {
+      mountedRef.current = false;
+      unsub();
+      if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
+    };
+  }, []);
 
   const loadOrCreateDeck = useCallback(
     async (topic: string, docId?: string, fcMode?: boolean) => {
       setLoading(true);
       stopSpeaking().catch(() => {});
+      if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
+      flipRotation.value = 0;
       setIsSpeaking(false);
       setIsAnswerRevealed(false);
       setShowSessionSummary(false);
@@ -88,16 +123,21 @@ export const SlidesScreen: React.FC = () => {
           effectiveFcMode,
           workspaceId,
         );
+        if (!mountedRef.current) return;
         setDeck(generated);
         setCurrentIndex(0);
         setMasteredCards({});
       } catch {
-        toast.error('Failed to generate slides. Using cached deck.');
+        if (mountedRef.current) {
+          toast.error('Failed to generate slides. Using cached deck.');
+        }
       } finally {
-        setLoading(false);
+        if (mountedRef.current) {
+          setLoading(false);
+        }
       }
     },
-    [documentId, workspaceId, isFlashcardMode, initialContext, toast],
+    [documentId, workspaceId, isFlashcardMode, initialContext, toast, flipRotation],
   );
 
   const hasLoadedRef = useRef(false);
@@ -124,6 +164,8 @@ export const SlidesScreen: React.FC = () => {
     if (nextIndex < 0 || nextIndex >= totalSlides) return;
     hapticFeedback.slideChange();
     stopSpeaking().catch(() => {});
+    if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
+    flipRotation.value = 0;
     setIsSpeaking(false);
     setIsAnswerRevealed(false);
     setShowSessionSummary(false);
@@ -228,6 +270,10 @@ export const SlidesScreen: React.FC = () => {
     transform: [{ translateX: cardTranslateX.value }, { scale: cardScale.value }],
   }));
 
+  const animatedFlipStyle = useAnimatedStyle(() => ({
+    transform: [{ perspective: 1000 }, { rotateY: `${flipRotation.value}deg` }],
+  }));
+
   return (
     <UI.ErrorBoundary name="SlidesScreen">
     <Screen contentContainerStyle={styles.container}>
@@ -244,8 +290,8 @@ export const SlidesScreen: React.FC = () => {
         )}
 
         <View style={styles.deckInfo}>
-          <AppText variant="subtitle" weight="bold" numberOfLines={1}>
-            {deck?.title || 'Loading Deck...'}
+          <AppText variant="subtitle" weight="bold" numberOfLines={1} ellipsizeMode="middle">
+            {deck?.title ? cleanSlideText(deck.title) : 'Loading Deck...'}
           </AppText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
             <AppText size={11} color={colors.textSecondary}>
@@ -528,7 +574,12 @@ export const SlidesScreen: React.FC = () => {
                   </Pressable>
                 ) : (
                   /* Active Recall Flashcard Study Mode */
-                  <View style={styles.flashcardBack}>
+                  <Animated.View style={animatedFlipStyle}>
+                    <UI.InteractiveTouch
+                      onPress={() => {}}
+                      onDoublePress={() => toggleFlashcardReveal()}
+                      accessibilityHint="Double tap to flip card and reveal or hide answer"
+                      containerStyle={styles.flashcardBack}>
                     <View style={[styles.flashcardIcon, { backgroundColor: colors.secondaryContainer }]}>
                       <Icon name="school" size={32} color={colors.secondary} />
                     </View>
@@ -561,10 +612,7 @@ export const SlidesScreen: React.FC = () => {
                           Test your memory: formulate your answer before checking!
                         </AppText>
                         <PressableScale
-                          onPress={() => {
-                            hapticFeedback.lightTick();
-                            setIsAnswerRevealed(true);
-                          }}
+                          onPress={() => toggleFlashcardReveal(true)}
                           style={[styles.revealBtn, { backgroundColor: colors.primary }]}>
                           <Icon name="eye-outline" size={16} color="#FFFFFF" />
                           <AppText size={13} weight="bold" color="#FFFFFF" style={{ marginLeft: 6 }}>
@@ -603,7 +651,7 @@ export const SlidesScreen: React.FC = () => {
                         </View>
 
                         {/* Self-Assessment Grading */}
-                        <View style={styles.evaluationBox}>
+                        <View style={[styles.evaluationBox, { alignSelf: 'stretch' }]}>
                           <AppText size={12} weight="medium" color={colors.textSecondary} align="center" style={{ marginBottom: 8 }}>
                             How well did you recall this card?
                           </AppText>
@@ -621,7 +669,7 @@ export const SlidesScreen: React.FC = () => {
                               }}
                               style={[styles.evalBtn, { backgroundColor: theme.dark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2', borderColor: '#EF4444' }]}>
                               <Icon name="refresh" size={15} color="#EF4444" />
-                              <AppText size={12} weight="bold" color="#EF4444" style={{ marginLeft: 4 }}>
+                              <AppText size={12} weight="bold" color="#EF4444" numberOfLines={1} style={{ marginLeft: 5 }}>
                                 Needs Review
                               </AppText>
                             </PressableScale>
@@ -639,7 +687,7 @@ export const SlidesScreen: React.FC = () => {
                               }}
                               style={[styles.evalBtn, { backgroundColor: theme.dark ? 'rgba(16, 185, 129, 0.15)' : '#D1FAE5', borderColor: '#10B981' }]}>
                               <Icon name="check-bold" size={15} color="#10B981" />
-                              <AppText size={12} weight="bold" color="#10B981" style={{ marginLeft: 4 }}>
+                              <AppText size={12} weight="bold" color="#10B981" numberOfLines={1} style={{ marginLeft: 5 }}>
                                 Got It Right!
                               </AppText>
                             </PressableScale>
@@ -647,7 +695,8 @@ export const SlidesScreen: React.FC = () => {
                         </View>
                       </View>
                     )}
-                  </View>
+                    </UI.InteractiveTouch>
+                  </Animated.View>
                 )}
 
                 {/* Speaker Notes Toggle */}
@@ -702,18 +751,18 @@ export const SlidesScreen: React.FC = () => {
 
         <View style={styles.dockCounter}>
           <AppText size={13} weight="bold" color={colors.textPrimary}>
-            {currentIndex + 1} / {totalSlides}
+            {totalSlides > 0 ? currentIndex + 1 : 0} / {totalSlides}
           </AppText>
         </View>
 
         <PressableScale
           onPress={() => goToSlide(currentIndex + 1)}
-          disabled={currentIndex === totalSlides - 1}
+          disabled={totalSlides === 0 || currentIndex >= totalSlides - 1}
           style={[
             styles.dockBtn,
             styles.dockBtnPrimary,
             {
-              opacity: currentIndex === totalSlides - 1 ? 0.35 : 1,
+              opacity: totalSlides === 0 || currentIndex >= totalSlides - 1 ? 0.35 : 1,
               backgroundColor: colors.primary,
             },
           ]}>
@@ -832,6 +881,7 @@ const styles = StyleSheet.create({
   },
   slideCard: {
     borderRadius: radius.xl,
+    borderCurve: 'continuous',
     borderWidth: 1,
     padding: spacing.lg,
     minHeight: 440,
@@ -941,6 +991,7 @@ const styles = StyleSheet.create({
   evalBtnRow: {
     flexDirection: 'row',
     gap: spacing.sm,
+    width: '100%',
   },
   evalBtn: {
     flex: 1,
@@ -948,7 +999,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: radius.md,
     borderWidth: 1,
   },

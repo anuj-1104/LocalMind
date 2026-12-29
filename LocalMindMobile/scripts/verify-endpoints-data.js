@@ -1,4 +1,5 @@
 'use strict';
+const { TextDecoder } = require('util');
 
 /**
  * Deep Data & Answer Correctness Verifier for LocalMind Backend

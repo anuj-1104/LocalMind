@@ -6,7 +6,6 @@ import { MainTabs } from '../src/navigation/MainTabs';
 import { CustomDrawerContent } from '../src/components/CustomDrawerContent';
 import { useSettingsStore } from '../src/store/settingsStore';
 import { useThemeStore } from '../src/store/themeStore';
-import { hapticFeedback } from '../src/services/hapticService';
 
 // Mock navigation
 const mockNavigate = jest.fn();
@@ -130,7 +129,7 @@ describe('Phase 3: Global Shell & Navigation Suite', () => {
     // Check that user profile is rendered
     expect(root.findByProps({ children: 'Test User' })).toBeDefined();
     // Check that telemetry indicator is rendered
-    expect(root.findByProps({ children: 'Localmind • Ready' })).toBeDefined();
+    expect(root.findByProps({ children: 'LocalMind • Ready' })).toBeDefined();
 
     // Check offline badge status
     act(() => {

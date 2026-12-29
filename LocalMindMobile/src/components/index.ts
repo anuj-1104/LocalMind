@@ -31,5 +31,10 @@ export * from './SearchBar';
 export * from './Badge';
 export * from './AudioChatModal';
 export * from './BrandEmblem';
+export * from './RealtimeStatusBadge';
+export * from './TtsHighlightText';
+export * from './ui/InteractiveTouch';
+export * from './ui/SwipeableRow';
+export * from './ui/AmbientBackground';
 export * as UI from './ui';
 

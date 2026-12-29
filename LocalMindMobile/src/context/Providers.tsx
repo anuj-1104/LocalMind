@@ -1,5 +1,6 @@
-/** App providers — React Query client + network status subscription. */
-import React, { createContext, useContext, useEffect, useState } from 'react';
+/** App providers — React Query client + network status & foreground reconnect subscriptions. */
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -42,13 +43,17 @@ export const useNetwork = () => useContext(NetworkContext);
 
 export function NetworkProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<NetInfoState | null>(null);
+  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const connectionStatus = useSettingsStore(s => s.connectionStatus);
+  const isHydrated = useSettingsStore(s => s.isHydrated);
 
   useEffect(() => {
-    const unsub = NetInfo.addEventListener(s => {
+    const unsubNet = NetInfo.addEventListener(s => {
       setState(s);
       if (s.isConnected) {
-        if (useSettingsStore.getState().connectionStatus !== 'connected') {
-          void useSettingsStore.getState().probeServerConnection();
+        const store = useSettingsStore.getState();
+        if (store.isHydrated && store.connectionStatus !== 'connected') {
+          void store.probeServerConnection();
         }
         // Auto-synchronize application data upon network restoration
         void import('../services/syncService')
@@ -58,8 +63,38 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
           .catch(() => {});
       }
     });
-    return unsub;
+
+    const appSub = AppState.addEventListener('change', nextState => {
+      const prev = appStateRef.current;
+      appStateRef.current = nextState;
+      if (prev.match(/inactive|background/) && nextState === 'active') {
+        const store = useSettingsStore.getState();
+        if (store.isHydrated) {
+          void store.probeServerConnection();
+        }
+      }
+    });
+
+    return () => {
+      unsubNet();
+      appSub.remove();
+    };
   }, []);
+
+  // Automatically detect and connect if the server comes online while the app is open
+  useEffect(() => {
+    if (!isHydrated || connectionStatus !== 'offline' || state?.isConnected === false) {
+      return;
+    }
+    const timer = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
+      const store = useSettingsStore.getState();
+      if (store.connectionStatus === 'offline') {
+        void store.probeServerConnection();
+      }
+    }, 10_000);
+    return () => clearInterval(timer);
+  }, [connectionStatus, isHydrated, state?.isConnected]);
 
   const value: NetworkContextValue = {
     isConnected: state?.isConnected ?? true,

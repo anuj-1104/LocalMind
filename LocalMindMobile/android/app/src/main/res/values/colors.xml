@@ -41,11 +41,11 @@
     <color name="on_surface_variant">#49454F</color>
     
     <!-- Status & UI Specific -->
-    <color name="splash_bg">#12101E</color>
+    <color name="splash_bg">#08080E</color>
     <color name="status_bar">#FEF7FF</color>
     <color name="navigation_bar">#FEF7FF</color>
-    <color name="splash_status_bar">#12101E</color>
-    <color name="splash_nav_bar">#12101E</color>
+    <color name="splash_status_bar">#08080E</color>
+    <color name="splash_nav_bar">#08080E</color>
     
     <color name="bg_screen">#F7F7F9</color>
     <color name="bg_card">#FFFFFF</color>

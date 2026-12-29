@@ -4,6 +4,7 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { MessageActions } from './MessageActions';
 import { TypingIndicator } from './TypingIndicator';
+import { InteractiveTouch } from '../ui/InteractiveTouch';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
 import { useTheme } from '../../theme/useTheme';
@@ -32,24 +33,46 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
   const toast = useToast();
 
   const [selectedSource, setSelectedSource] = useState<SourceItem | null>(null);
+  const [isSourcesExpanded, setIsSourcesExpanded] = useState(true);
 
   const isThinkingInitial = message.isLoading && (!message.message || !message.message.trim());
 
   return (
     <View style={styles.container}>
-      <Pressable
+      <InteractiveTouch
+        onPress={() => {}}
+        onDoublePress={() => {
+          if (message.message && message.message.trim()) {
+            Clipboard.setString(message.message);
+            toast.success('Response copied to clipboard');
+          }
+        }}
         onLongPress={() => {
           hapticFeedback.longPress();
           onLongPress?.(message);
         }}
-        delayLongPress={350}
+        pressScale={0.99}
         accessibilityRole="text"
         accessibilityLabel={`LocalMind response: ${message.message}`}
-        style={styles.innerWrapper}>
-        {/* Header Row: Timestamp */}
+        accessibilityHint="Double-tap to copy response, long-press for message options"
+        containerStyle={styles.innerWrapper}>
+        {/* Header Row: Left Brand Identity + Right Relative Timestamp */}
         {!message.isWelcome ? (
           <View style={styles.headerRow}>
-            <View style={styles.headerLeft} />
+            <View style={styles.headerLeft}>
+              <View
+                style={[
+                  styles.avatarCircle,
+                  {
+                    backgroundColor: dark ? 'rgba(99, 102, 241, 0.20)' : colors.primaryContainer,
+                  },
+                ]}>
+                <Icon name="brain" size={13} color={colors.primary} />
+              </View>
+              <AppText size={12} weight="semibold" color={colors.textSecondary}>
+                LocalMind
+              </AppText>
+            </View>
             <AppText variant="caption" size={10.5} color={theme.colors.textTertiary}>
               {formatRelativeTime(message.timestamp)}
             </AppText>
@@ -81,6 +104,25 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
           </View>
         ) : (
           <>
+            {/* Live Reasoning & Retrieval State Indicator */}
+            {message.isLoading ? (
+              <View
+                style={[
+                  styles.reasoningPill,
+                  {
+                    backgroundColor: dark ? 'rgba(133, 133, 255, 0.12)' : 'rgba(99, 102, 241, 0.10)',
+                    borderColor: dark ? 'rgba(133, 133, 255, 0.25)' : 'rgba(99, 102, 241, 0.20)',
+                  },
+                ]}>
+                <Icon name="brain" size={13} color={colors.primary} />
+                <AppText size={11.5} weight="bold" color={colors.primary} style={{ marginLeft: 5 }}>
+                  {message.sources && message.sources.length > 0
+                    ? `Reasoning over ${message.sources.length} sources...`
+                    : 'Synthesizing sovereign answer...'}
+                </AppText>
+              </View>
+            ) : null}
+
             {/* Response Body: Direct on canvas with no card enclosing */}
             {isThinkingInitial ? (
               <TypingIndicator />
@@ -100,13 +142,22 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
             {/* Citations & Evidence Shelf */}
             {!message.isLoading && message.sources && message.sources.length > 0 ? (
               <View style={[styles.sourcesContainer, { borderColor: theme.dark ? '#252C3E' : colors.outlineVariant }]}>
-                <View style={styles.sourcesHeader}>
+                <Pressable
+                  onPress={() => {
+                    hapticFeedback.lightTick();
+                    setIsSourcesExpanded(prev => !prev);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Toggle verified sources"
+                  style={styles.sourcesHeader}>
                   <Icon name="file-document-outline" size={13} color={colors.primary} />
-                  <AppText size={11} weight="bold" color={colors.primary} style={{ marginLeft: 4 }}>
+                  <AppText size={11} weight="bold" color={colors.primary} style={{ marginLeft: 4, flex: 1 }}>
                     Verified Sources ({message.sources.length})
                   </AppText>
-                </View>
-                <View style={styles.sourceGrid}>
+                  <Icon name={isSourcesExpanded ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
+                </Pressable>
+                {isSourcesExpanded && (
+                  <View style={styles.sourceGrid}>
                   {message.sources.map((src, idx) => {
                     const isWeb = Boolean(src.url && (src.url.startsWith('http://') || src.url.startsWith('https://')));
                     const hasDocId = Boolean(src.document_id);
@@ -199,8 +250,9 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
                     );
                   })}
                 </View>
-              </View>
-            ) : null}
+              )}
+            </View>
+          ) : null}
           </>
         )}
 
@@ -214,14 +266,14 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
             />
           </View>
         ) : null}
-      </Pressable>
+      </InteractiveTouch>
 
-      {/* Interactive Citation Inspector Modal */}
+      {/* Interactive Citation Inspector Bottom Sheet */}
       {selectedSource ? (
         <Modal
           visible={Boolean(selectedSource)}
           transparent
-          animationType="fade"
+          animationType="slide"
           onRequestClose={() => setSelectedSource(null)}>
           <Pressable
             style={styles.modalOverlay}
@@ -231,10 +283,11 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
                 styles.modalCard,
                 {
                   backgroundColor: dark ? '#131825' : '#FFFFFF',
-                  borderColor: dark ? '#2A3347' : '#E2E8F0',
+                  borderColor: dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
                 },
               ]}
               onPress={e => e.stopPropagation()}>
+              <View style={[styles.sheetHandle, { backgroundColor: dark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.18)' }]} />
               {/* Modal Header */}
               <View style={styles.modalHeader}>
                 <View style={styles.modalHeaderTitleRow}>
@@ -243,7 +296,7 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
                       styles.modalIconWrap,
                       { backgroundColor: dark ? 'rgba(139, 92, 246, 0.18)' : '#EEF2FF' },
                     ]}>
-                    <Icon name="file-document-check" size={18} color={colors.primary} />
+                    <Icon name="file-check-outline" size={18} color={colors.primary} />
                   </View>
                   <View style={{ flex: 1, marginLeft: 10 }}>
                     <AppText size={11} weight="bold" color={colors.primary} style={{ letterSpacing: 0.5 }}>
@@ -277,29 +330,32 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
                   </View>
                 ) : null}
 
-                {selectedSource.score ? (
-                  <View
-                    style={[
-                      styles.modalBadge,
-                      { backgroundColor: dark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' },
-                    ]}>
-                    <Icon name="shield-check-outline" size={12} color="#10B981" />
-                    <AppText size={11} weight="semibold" color="#10B981" style={{ marginLeft: 4 }}>
-                      {Math.round(selectedSource.score * 100)}% Match
-                    </AppText>
-                  </View>
-                ) : (
-                  <View
-                    style={[
-                      styles.modalBadge,
-                      { backgroundColor: dark ? 'rgba(139, 92, 246, 0.15)' : '#F5F3FF' },
-                    ]}>
-                    <Icon name="vector-link" size={12} color={colors.primary} />
-                    <AppText size={11} weight="semibold" color={colors.primary} style={{ marginLeft: 4 }}>
-                      Vector Grounded
-                    </AppText>
-                  </View>
-                )}
+                {(() => {
+                  const rawScore = selectedSource.score ?? (selectedSource as any).similarity_score;
+                  return typeof rawScore === 'number' && rawScore > 0 ? (
+                    <View
+                      style={[
+                        styles.modalBadge,
+                        { backgroundColor: dark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' },
+                      ]}>
+                      <Icon name="shield-check-outline" size={12} color="#10B981" />
+                      <AppText size={11} weight="semibold" color="#10B981" style={{ marginLeft: 4 }}>
+                        {Math.round(rawScore * 100)}% Match
+                      </AppText>
+                    </View>
+                  ) : (
+                    <View
+                      style={[
+                        styles.modalBadge,
+                        { backgroundColor: dark ? 'rgba(139, 92, 246, 0.15)' : '#F5F3FF' },
+                      ]}>
+                      <Icon name="vector-link" size={12} color={colors.primary} />
+                      <AppText size={11} weight="semibold" color={colors.primary} style={{ marginLeft: 4 }}>
+                        Vector Grounded
+                      </AppText>
+                    </View>
+                  );
+                })()}
               </View>
 
               {/* Quoted Snippet Box */}
@@ -321,6 +377,8 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
                   <AppText size={13} color={colors.textPrimary} style={styles.snippetText}>
                     {selectedSource.snippet ||
                       selectedSource.content ||
+                      (selectedSource as any).text ||
+                      (selectedSource as any).text_preview ||
                       'Relevant semantic passage retrieved from the offline vector store that directly answers the question.'}
                   </AppText>
                 </ScrollView>
@@ -418,6 +476,17 @@ const styles = StyleSheet.create({
     marginTop: 4,
     width: '100%',
   },
+  reasoningPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    marginBottom: spacing.xs,
+    alignSelf: 'flex-start',
+  },
   actionsDividerWrap: {
     marginTop: 8,
     paddingTop: 2,
@@ -442,7 +511,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 4,
     paddingHorizontal: 8,
-    borderRadius: radius.sm,
+    borderRadius: 12,
+    borderCurve: 'continuous',
     maxWidth: '100%',
   },
   citationIndexBadge: {
@@ -472,22 +542,32 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    justifyContent: 'flex-end',
   },
   modalCard: {
     width: '100%',
-    maxHeight: '75%',
-    borderRadius: 18,
+    maxHeight: '78%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    padding: spacing.lg,
-    elevation: 10,
+    borderBottomWidth: 0,
+    paddingHorizontal: spacing.lg,
+    paddingTop: 10,
+    paddingBottom: spacing.xl,
+    elevation: 14,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.3,
     shadowRadius: 16,
+  },
+  sheetHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: spacing.md,
   },
   modalHeader: {
     flexDirection: 'row',

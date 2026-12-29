@@ -87,7 +87,6 @@ export const ENDPOINTS = {
     summarize: (id: string) => `api/workspaces/${id}/summarize`,
     flashcards: (id: string) => `api/workspaces/${id}/flashcards`,
     quiz: (id: string) => `api/workspaces/${id}/quiz`,
-    mindmap: (id: string) => `api/workspaces/${id}/mindmap`,
     studyGuide: (id: string) => `api/workspaces/${id}/study-guide`,
   },
   mobile: {

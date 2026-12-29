@@ -1,7 +1,7 @@
 /**
  * Document Detail Screen — View inline, Download, Ask AI, Extract Entities/Tables, Export Markdown.
  */
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, View} from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {useFocusEffect, useRoute} from '@react-navigation/native';
@@ -22,7 +22,7 @@ import {ChatMode} from '../types/events';
 import {toUserFacingError} from '../api/client';
 import {showLocalNotification, showToast} from '../services/notificationService';
 import {hapticFeedback} from '../services/hapticService';
-import {speakText, stopSpeaking} from '../services/tts';
+import {speakText, stopSpeaking, subscribeTtsState} from '../services/tts';
 import {useAppNavigation} from '../hooks/useAppNavigation';
 import {useTheme} from '../theme/useTheme';
 import {spacing, radius} from '../theme/spacing';
@@ -61,6 +61,22 @@ export const DocumentDetailScreen: React.FC = () => {
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Sync TTS active state so speaker icons reset when narration completes naturally
+  useEffect(() => {
+    return subscribeTtsState(state => {
+      if (!state.isSpeaking) {
+        setIsSpeakingAnswer(false);
+        setIsSpeakingSummary(false);
+      } else if (state.speakingMessageId?.startsWith('doc_ask_')) {
+        setIsSpeakingAnswer(true);
+        setIsSpeakingSummary(false);
+      } else if (state.speakingMessageId?.startsWith('doc_sum_')) {
+        setIsSpeakingAnswer(false);
+        setIsSpeakingSummary(true);
+      }
+    });
+  }, []);
 
   // Stop TTS on leaving screen
   useFocusEffect(
@@ -303,7 +319,7 @@ export const DocumentDetailScreen: React.FC = () => {
 
   return (
     <UI.ErrorBoundary name="DocumentDetailScreen">
-      <Screen scroll contentContainerStyle={[styles.container, {paddingBottom: Math.max(insets.bottom + 40, 60)}]}>
+      <Screen scroll edges={['bottom']} contentContainerStyle={[styles.container, {paddingBottom: Math.max(insets.bottom + 40, 60)}]}>
       {/* Studio Header Badge */}
       <View style={styles.studioBadgeRow}>
         {useNewDesign ? (
@@ -350,7 +366,7 @@ export const DocumentDetailScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Main Actions Grid */}
+      {/* Primary 2x2 Study & Interactive Actions Grid */}
       <View style={styles.buttonGrid}>
         <PressableComp
           onPress={() => {
@@ -360,11 +376,11 @@ export const DocumentDetailScreen: React.FC = () => {
           }}
           style={[
             styles.actionBtn,
-            {backgroundColor: `${theme.colors.primary}18`, borderColor: `${theme.colors.primary}33`, borderWidth: 1},
+            {backgroundColor: `${theme.colors.primary}18`, borderColor: `${theme.colors.primary}38`, borderWidth: 1},
           ]}>
           <Icon name="chat-processing-outline" size={20} color={theme.colors.primary} />
           <AppText size={13} weight="bold" color={theme.colors.primary} style={{marginTop: 6}}>
-            ✦ Chat with Source
+            Chat with Source
           </AppText>
         </PressableComp>
 
@@ -381,23 +397,15 @@ export const DocumentDetailScreen: React.FC = () => {
           }}
           style={[
             styles.actionBtn,
-            {backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7', borderColor: theme.colors.outlineVariant, borderWidth: 1},
+            {
+              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.14)' : '#FFFBEB',
+              borderColor: isDark ? 'rgba(251, 191, 36, 0.30)' : '#FDE68A',
+              borderWidth: 1,
+            },
           ]}>
-          <Icon name="cards-outline" size={20} color="#F59E0B" />
-          <AppText size={13} weight="bold" color={isDark ? '#FBBF24' : '#78350F'} style={{marginTop: 6}}>
-            🗂️ Study Flashcards
-          </AppText>
-        </PressableComp>
-
-        <PressableComp
-          onPress={handleViewOnline}
-          style={[
-            styles.actionBtn,
-            {backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant, borderWidth: 1},
-          ]}>
-          <Icon name="eye-outline" size={20} color={theme.colors.textPrimary} />
-          <AppText size={13} weight="bold" color={theme.colors.textPrimary} style={{marginTop: 6}}>
-            View Document
+          <Icon name="cards-outline" size={20} color={isDark ? '#FBBF24' : '#D97706'} />
+          <AppText size={13} weight="bold" color={isDark ? '#FBBF24' : '#92400E'} style={{marginTop: 6}}>
+            Study Flashcards
           </AppText>
         </PressableComp>
 
@@ -422,59 +430,71 @@ export const DocumentDetailScreen: React.FC = () => {
         </PressableComp>
 
         <PressableComp
-          onPress={handleDownload}
-          disabled={isDownloading}
+          onPress={handleViewOnline}
           style={[
             styles.actionBtn,
             {backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant, borderWidth: 1},
           ]}>
+          <Icon name="eye-outline" size={20} color={theme.colors.textPrimary} />
+          <AppText size={13} weight="bold" color={theme.colors.textPrimary} style={{marginTop: 6}}>
+            View Document
+          </AppText>
+        </PressableComp>
+      </View>
+
+      {/* Primary Document Analysis CTA */}
+      <View style={styles.extractionRow}>
+        <ButtonComp
+          title={isSummarizing ? 'Summarizing Document...' : 'Summarize Document'}
+          icon="text-box-search-outline"
+          variant="tonal"
+          loading={isSummarizing}
+          onPress={() => void handleSummarize()}
+        />
+      </View>
+
+      {/* Compact Utility Bar: Extract, Download, Export */}
+      <View style={styles.utilityRow}>
+        <PressableComp
+          onPress={() => void loadDetails()}
+          style={[
+            styles.utilityPill,
+            {backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant},
+          ]}>
+          <Icon name="table-search" size={16} color={theme.colors.primary} />
+          <AppText size={12} weight="semibold" color={theme.colors.textPrimary} numberOfLines={1}>
+            Extract Data
+          </AppText>
+        </PressableComp>
+
+        <PressableComp
+          onPress={handleDownload}
+          disabled={isDownloading}
+          style={[
+            styles.utilityPill,
+            {backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant},
+          ]}>
           {isDownloading ? (
             <ActivityIndicator size="small" color={theme.colors.primary} />
           ) : (
-            <Icon name="download-outline" size={20} color={theme.colors.textPrimary} />
+            <Icon name="download-outline" size={16} color={theme.colors.textPrimary} />
           )}
-          <AppText size={13} weight="bold" color={theme.colors.textPrimary} style={{marginTop: 6}}>
-            {isDownloading ? 'Downloading...' : 'Download File'}
+          <AppText size={12} weight="semibold" color={theme.colors.textPrimary} numberOfLines={1}>
+            {isDownloading ? 'Saving...' : 'Download'}
           </AppText>
         </PressableComp>
 
         <PressableComp
           onPress={() => void doExport()}
           style={[
-            styles.actionBtn,
-            {backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant, borderWidth: 1},
+            styles.utilityPill,
+            {backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant},
           ]}>
-          <Icon name="file-export-outline" size={20} color={theme.colors.textPrimary} />
-          <AppText size={13} weight="bold" color={theme.colors.textPrimary} style={{marginTop: 6}}>
-            Export Markdown
+          <Icon name="file-export-outline" size={16} color={theme.colors.textPrimary} />
+          <AppText size={12} weight="semibold" color={theme.colors.textPrimary} numberOfLines={1}>
+            Export MD
           </AppText>
         </PressableComp>
-
-        <PressableComp
-          onPress={() => void handleSummarize()}
-          disabled={isSummarizing}
-          style={[
-            styles.actionBtn,
-            {backgroundColor: isDark ? 'rgba(14, 165, 233, 0.15)' : '#E0F2FE', borderColor: '#0EA5E944', borderWidth: 1},
-          ]}>
-          {isSummarizing ? (
-            <ActivityIndicator size="small" color="#0EA5E9" />
-          ) : (
-            <Icon name="text-box-search-outline" size={20} color="#0EA5E9" />
-          )}
-          <AppText size={13} weight="bold" color="#0EA5E9" style={{marginTop: 6}}>
-            {isSummarizing ? 'Summarizing...' : '✦ Summarize Doc'}
-          </AppText>
-        </PressableComp>
-      </View>
-
-      {/* Quick Analysis & Extraction */}
-      <View style={styles.extractionRow}>
-        <ButtonComp
-          title="Extract Tables & Entities"
-          variant="tonal"
-          onPress={() => void loadDetails()}
-        />
       </View>
 
       {/* Document Summary Card if generated */}
@@ -544,7 +564,19 @@ export const DocumentDetailScreen: React.FC = () => {
             }]}>
               <Icon name="shield-check" size={13} color="#10B981" />
               <AppText size={11} weight="bold" color="#10B981">
-                {Math.round((askResult.confidence ?? 0.95) * 100)}% Match • Grounded Answer
+                {(() => {
+                  const rawConf: any = askResult.confidence;
+                  const numericConf =
+                    typeof rawConf === 'number'
+                      ? rawConf
+                      : typeof rawConf?.score === 'number'
+                      ? rawConf.score
+                      : typeof rawConf?.value === 'number'
+                      ? rawConf.value
+                      : 0.95;
+                  const pct = Math.round(Math.max(0, Math.min(1, numericConf)) * 100);
+                  return `${pct}% Match • Grounded Answer`;
+                })()}
               </AppText>
             </View>
             {!isAsking ? (
@@ -598,8 +630,9 @@ export const DocumentDetailScreen: React.FC = () => {
               </View>
               {askResult.sources.map((src: any, idx: number) => {
                 const chunkIndex = src.chunk_index !== undefined ? src.chunk_index : idx;
-                const score = src.similarity_score ? Math.round(src.similarity_score * 100) : null;
-                const snippet = src.text || src.content || '';
+                const rawScore = src.score ?? src.similarity_score;
+                const score = typeof rawScore === 'number' ? Math.round(rawScore * 100) : null;
+                const snippet = src.snippet || src.text_preview || src.text || src.content || '';
                 return (
                   <View
                     key={idx}
@@ -613,7 +646,7 @@ export const DocumentDetailScreen: React.FC = () => {
                           Passage #{chunkIndex + 1}
                         </AppText>
                       </View>
-                      {score ? (
+                      {score !== null && score > 0 ? (
                         <AppText size={10} weight="bold" color="#10B981">
                           {score}% relevance
                         </AppText>
@@ -740,6 +773,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: spacing.md,
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     marginBottom: spacing.md,
     gap: spacing.md,
@@ -780,12 +814,30 @@ const styles = StyleSheet.create({
     flexBasis: '47%',
     flexGrow: 1,
     padding: 14,
-    borderRadius: radius.md,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   extractionRow: {
+    marginBottom: spacing.sm,
+  },
+  utilityRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
     marginBottom: spacing.md,
+  },
+  utilityPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    borderWidth: 1,
   },
   section: {marginTop: spacing.lg, marginBottom: spacing.sm},
   resultCard: {marginTop: spacing.lg, gap: 8},

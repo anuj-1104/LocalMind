@@ -1,6 +1,6 @@
 /** Root navigator — auth gate driving Splash -> Auth / Main with zero-flash overlay. */
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { View, StyleSheet, Animated, StatusBar } from 'react-native';
+import { View, StyleSheet, Animated, Linking, StatusBar } from 'react-native';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuthStore } from '../store/authStore';
@@ -34,6 +34,24 @@ export const RootNavigator: React.FC = () => {
       refreshProfile();
       void useSettingsStore.getState().probeServerConnection();
     });
+
+    const handleConnectLink = (rawLink?: string | null) => {
+      if (!rawLink || !rawLink.startsWith('localmind://connect')) return;
+      const match = rawLink.match(/[?&]url=([^&]+)/i);
+      if (!match?.[1]) return;
+      try {
+        const parsed = decodeURIComponent(match[1]).trim();
+        if (parsed.startsWith('http://') || parsed.startsWith('https://')) {
+          void useSettingsStore.getState().setServerUrl(parsed);
+        }
+      } catch {
+        // Ignore malformed deep link parameters
+      }
+    };
+
+    void Linking.getInitialURL().then(handleConnectLink).catch(() => undefined);
+    const linkSub = Linking.addEventListener('url', ({ url }) => handleConnectLink(url));
+    return () => linkSub.remove();
   }, [hydrateAuth, hydrateSettings, refreshProfile]);
 
   const dismissSplash = useCallback(() => {
@@ -50,30 +68,26 @@ export const RootNavigator: React.FC = () => {
     });
   }, [splashFadeAnim]);
 
-  // Called when typewriter animation in SplashScreen completes
+  // Called when animation in SplashScreen completes
   const handleAnimationComplete = useCallback(() => {
     animDone.current = true;
     if (isAuthHydrated) {
-      setTimeout(() => {
-        dismissSplash();
-      }, 150);
+      dismissSplash();
     }
   }, [isAuthHydrated, dismissSplash]);
 
-  // Once auth is hydrated and typewriter animation completed, dismiss splash
+  // Once auth is hydrated, dismiss splash immediately for instant launch
   useEffect(() => {
-    if (isAuthHydrated && animDone.current) {
-      setTimeout(() => {
-        dismissSplash();
-      }, 150);
+    if (isAuthHydrated) {
+      dismissSplash();
     }
   }, [isAuthHydrated, dismissSplash]);
 
-  // Safety fallback: maximum 2800ms to guarantee splash is dismissed under all conditions
+  // Safety fallback: maximum 1200ms to guarantee splash is dismissed under all conditions
   useEffect(() => {
     const safetyTimer = setTimeout(() => {
       dismissSplash();
-    }, 3200);
+    }, 1200);
     return () => clearTimeout(safetyTimer);
   }, [dismissSplash]);
 

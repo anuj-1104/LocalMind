@@ -14,6 +14,7 @@ import {ServerConnectionScreen} from '../screens/ServerConnectionScreen';
 import {ResearchScreen} from '../screens/ResearchScreen';
 import {SlidesScreen} from '../screens/SlidesScreen';
 import {WelcomeScreen} from '../screens/WelcomeScreen';
+import {OnboardingScreen} from '../screens/OnboardingScreen';
 import {AdminScreen} from '../screens/AdminScreen';
 import {useTheme} from '../theme/useTheme';
 import {fontFamily} from '../theme/typography';
@@ -31,8 +32,9 @@ export type MainStackParamList = {
   Profile: undefined;
   ServerConnection: undefined;
   Research: undefined;
-  Slides: {topic?: string; fileName?: string; documentId?: string; workspaceId?: string; flashcardMode?: boolean} | undefined;
+  Slides: {topic?: string; fileName?: string; documentId?: string; workspaceId?: string; flashcardMode?: boolean; contextText?: string; documentTitle?: string; id?: string; seedTopic?: string} | undefined;
   Welcome: undefined;
+  Onboarding: {previewMode?: boolean} | undefined;
   Admin: undefined;
 };
 
@@ -44,7 +46,7 @@ export const MainStackNavigator: React.FC = () => {
 
   const headerBg = useNewDesign
     ? theme.dark
-      ? '#0E0F18'
+      ? '#0F172A'
       : theme.colors.surface
     : theme.colors.surface;
 
@@ -68,13 +70,14 @@ export const MainStackNavigator: React.FC = () => {
       <Stack.Screen name="DocumentDetail" component={DocumentDetailScreen} options={{title: 'Document'}} />
       <Stack.Screen name="DocumentViewer" component={DocumentViewerScreen} options={{title: 'Document Viewer'}} />
       <Stack.Screen name="VoiceNotes" component={VoiceNotesScreen} options={{headerShown: false, title: 'Voice AI'}} />
-      <Stack.Screen name="Search" component={SearchScreen} options={{title: 'Search'}} />
+      <Stack.Screen name="Search" component={SearchScreen} options={{headerShown: false, title: 'Search'}} />
       <Stack.Screen name="Profile" component={ProfileScreen} options={{headerShown: false, title: 'Profile'}} />
       <Stack.Screen name="ServerConnection" component={ServerConnectionScreen} options={{headerShown: false, title: 'Server Settings'}} />
-      <Stack.Screen name="Research" component={ResearchScreen} options={{title: 'Deep Research'}} />
+      <Stack.Screen name="Research" component={ResearchScreen} options={{headerShown: false, title: 'Deep Research'}} />
       <Stack.Screen name="Slides" component={SlidesScreen} options={{headerShown: false, title: 'AI Slides'}} />
       <Stack.Screen name="Welcome" component={WelcomeScreen} options={{headerShown: false, title: 'Welcome'}} />
-      <Stack.Screen name="Admin" component={AdminScreen} options={{title: 'Admin & Diagnostics'}} />
+      <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{headerShown: false, title: 'Feature Tour'}} />
+      <Stack.Screen name="Admin" component={AdminScreen} options={{headerShown: false, title: 'Admin & Diagnostics'}} />
     </Stack.Navigator>
   );
 };

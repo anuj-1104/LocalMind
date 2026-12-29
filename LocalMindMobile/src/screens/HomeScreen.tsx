@@ -27,7 +27,9 @@ import {
   useLocalUser,
   useMe,
   useWorkspaces,
+  DEFAULT_USER_ID,
 } from '../hooks/useAppData';
+import { ConversationRepository, ChatRepository } from '../services/localDb';
 import { useAuthStore } from '../store/authStore';
 import { useAppNavigation } from '../hooks/useAppNavigation';
 import { useThemeStore } from '../store/themeStore';
@@ -62,6 +64,20 @@ const HomeScreenContent: React.FC = () => {
   const user = useAuthStore(s => s.user);
   const setPreference = useThemeStore(s => s.setPreference);
   const useNewDesign = useSettingsStore(s => s.useNewDesign);
+  const connectionStatus = useSettingsStore(s => s.connectionStatus);
+
+  const statusDotColor =
+    connectionStatus === 'connected'
+      ? '#10B981'
+      : connectionStatus === 'probing'
+      ? '#F59E0B'
+      : '#8B5CF6';
+  const nodeBadgeText =
+    connectionStatus === 'connected'
+      ? 'Node Connected'
+      : connectionStatus === 'probing'
+      ? 'Connecting...'
+      : 'Offline Local Mode';
 
   const { data: me, refetch: refetchMe } = useMe();
   const { data: localUser, refetch: refetchLocalUser } = useLocalUser();
@@ -71,6 +87,7 @@ const HomeScreenContent: React.FC = () => {
   const { data: conversations, refetch: refetchConversations } = useLocalConversations();
 
   const [isAudioActive, setIsAudioActive] = useState(false);
+  const [activeActivityTab, setActiveActivityTab] = useState<'chats' | 'sources'>('chats');
 
   React.useEffect(() => {
     const unsub = subscribeTtsState(s => {
@@ -95,6 +112,16 @@ const HomeScreenContent: React.FC = () => {
       ]);
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleDeleteConversation = async (convId: number) => {
+    try {
+      await ChatRepository.deleteByConversation(convId, DEFAULT_USER_ID);
+      await ConversationRepository.delete(convId, DEFAULT_USER_ID);
+      void refetchConversations();
+    } catch {
+      // safe fallback
     }
   };
 
@@ -175,8 +202,8 @@ const HomeScreenContent: React.FC = () => {
       },
       {
         key: 'tool_voice',
-        label: 'Voice Notes',
-        subtitle: 'Speech dictation & AI recap',
+        label: 'Voice Assistant',
+        subtitle: 'Hands-free voice Q&A',
         icon: 'microphone',
         tint: isDark ? '#34D399' : '#059669',
         badge: 'Audio',
@@ -191,15 +218,6 @@ const HomeScreenContent: React.FC = () => {
         badge: 'Local AI',
         onPress: () => appNav.openResearch(),
       },
-      {
-        key: 'tool_chats',
-        label: 'Chat History',
-        subtitle: 'Saved multi-turn sessions',
-        icon: 'history',
-        tint: isDark ? '#F472B6' : '#DB2777',
-        badge: 'History',
-        onPress: () => appNav.openChats(),
-      },
     ],
     [isDark, appNav, combinedDocs],
   );
@@ -207,19 +225,19 @@ const HomeScreenContent: React.FC = () => {
   const sourceDocs = React.useMemo(() => combinedDocs.slice(0, 3), [combinedDocs]);
   const totalSourcesCount = combinedDocs.length;
   const workspacesCount = workspaces?.length ?? 0;
-  const chatsCount = conversations?.length ?? 0;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <UI.AmbientBackground>
       <Screen
         scroll
+        transparent
         refreshing={refreshing}
         onRefresh={handleRefresh}
         edges={['top']}
         contentContainerStyle={[
           styles.content,
           {
-            paddingBottom: Math.max(insets.bottom + 115, 130),
+            paddingBottom: Math.max(insets.bottom + 128, 144),
             maxWidth: isTablet ? 980 : undefined,
             alignSelf: isTablet ? 'center' : undefined,
             width: '100%',
@@ -229,6 +247,22 @@ const HomeScreenContent: React.FC = () => {
         <View style={styles.header}>
           <View style={styles.headerText}>
             <View style={styles.studioHeaderRow}>
+              <UI.PressableScale
+                onPress={() => appNav.openDrawer()}
+                hitSlop={8}
+                style={[
+                  styles.headerBtn,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : theme.colors.border,
+                    borderWidth: 1,
+                    marginRight: 2,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Open navigation drawer">
+                <Icon name="menu" size={18} color={theme.colors.textPrimary} />
+              </UI.PressableScale>
               <BrandEmblem size={28} />
               <AppText variant="title" weight="bold" size={19} color={theme.colors.textPrimary} numberOfLines={1}>
                 LocalMind
@@ -298,11 +332,21 @@ const HomeScreenContent: React.FC = () => {
               {`${greeting}, ${firstName}`}
             </AppText>
             <View style={styles.assistantStatusRow}>
-              <View style={[styles.assistantStatusDot, { backgroundColor: '#10B981' }]} />
+              <View style={[styles.assistantStatusDot, { backgroundColor: statusDotColor }]} />
               <AppText size={11.5} color={theme.colors.textTertiary} numberOfLines={1}>
                 {workspacesCount > 0
-                  ? `${workspacesCount} ${workspacesCount === 1 ? 'notebook' : 'notebooks'} active • Air-Gapped`
-                  : 'Sovereign Node Ready • Zero Cloud Egress'}
+                  ? `${workspacesCount} ${workspacesCount === 1 ? 'notebook' : 'notebooks'} active • ${
+                      connectionStatus === 'connected'
+                        ? 'Node Connected'
+                        : connectionStatus === 'probing'
+                        ? 'Connecting...'
+                        : 'Offline Local'
+                    }`
+                  : connectionStatus === 'connected'
+                  ? 'Sovereign Node Ready • Zero Cloud Egress'
+                  : connectionStatus === 'probing'
+                  ? 'Connecting to Sovereign Node...'
+                  : 'Offline Local Mode • On-Device Vault'}
               </AppText>
             </View>
           </View>
@@ -324,12 +368,12 @@ const HomeScreenContent: React.FC = () => {
             style={[
               styles.quickContextChip,
               {
-                backgroundColor: isDark ? 'rgba(133, 133, 255, 0.12)' : 'rgba(99, 102, 241, 0.10)',
-                borderColor: isDark ? 'rgba(133, 133, 255, 0.25)' : 'rgba(99, 102, 241, 0.20)',
+                backgroundColor: isDark ? 'rgba(99, 102, 241, 0.22)' : 'rgba(99, 102, 241, 0.10)',
+                borderColor: isDark ? 'rgba(129, 140, 248, 0.38)' : 'rgba(99, 102, 241, 0.22)',
               },
             ]}>
-            <Icon name="lightning-bolt" size={12} color={theme.colors.primary} />
-            <AppText size={11.5} weight="bold" color={theme.colors.primary} style={{ marginLeft: 3 }}>
+            <Icon name="lightning-bolt" size={12} color={isDark ? '#C7D2FE' : theme.colors.primary} />
+            <AppText size={11.5} weight="bold" color={isDark ? '#C7D2FE' : theme.colors.primary} style={{ marginLeft: 3 }}>
               {workspaces && workspaces.length > 0 ? 'Resume Chat' : 'New Notebook'}
             </AppText>
           </UI.PressableScale>
@@ -356,112 +400,15 @@ const HomeScreenContent: React.FC = () => {
           </View>
         </UI.PressableScale>
 
-        {/* Modern Bento KPI Grid */}
-        <View style={styles.metricsGrid}>
-          <View style={styles.metricsRow}>
-            <UI.PressableScale
-              onPress={() => nav.navigate('Files' as never)}
-              style={[
-                styles.metricBentoCard,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
-                },
-              ]}>
-              <View style={styles.metricTopRow}>
-                <View style={[styles.metricIconBox, { backgroundColor: isDark ? 'rgba(133, 133, 255, 0.16)' : '#EEF2FF' }]}>
-                  <Icon name="file-document-outline" size={19} color={theme.colors.primary} />
-                </View>
-                <AppText size={22} weight="bold" color={theme.colors.textPrimary}>
-                  {totalSourcesCount}
-                </AppText>
-              </View>
-              <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
-                {totalSourcesCount === 1 ? 'Source' : 'Sources'}
-              </AppText>
-            </UI.PressableScale>
-
-            <UI.PressableScale
-              onPress={() => nav.navigate('Workspaces' as never)}
-              style={[
-                styles.metricBentoCard,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
-                },
-              ]}>
-              <View style={styles.metricTopRow}>
-                <View style={[styles.metricIconBox, { backgroundColor: isDark ? 'rgba(167, 139, 250, 0.16)' : '#F5F3FF' }]}>
-                  <Icon name="folder-multiple-outline" size={19} color={theme.colors.secondary} />
-                </View>
-                <AppText size={22} weight="bold" color={theme.colors.textPrimary}>
-                  {workspacesCount}
-                </AppText>
-              </View>
-              <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
-                {workspacesCount === 1 ? 'Notebook' : 'Notebooks'}
-              </AppText>
-            </UI.PressableScale>
-          </View>
-
-          <View style={styles.metricsRow}>
-            <UI.PressableScale
-              onPress={() => appNav.openChats()}
-              style={[
-                styles.metricBentoCard,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
-                },
-              ]}>
-              <View style={styles.metricTopRow}>
-                <View style={[styles.metricIconBox, { backgroundColor: isDark ? 'rgba(251, 191, 36, 0.16)' : '#FFFBEB' }]}>
-                  <Icon name="history" size={19} color="#FBBF24" />
-                </View>
-                <AppText size={22} weight="bold" color={theme.colors.textPrimary}>
-                  {chatsCount}
-                </AppText>
-              </View>
-              <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
-                {chatsCount === 1 ? 'AI Chat' : 'AI Chats'}
-              </AppText>
-            </UI.PressableScale>
-
-            <UI.PressableScale
-              onPress={() => appNav.openVoiceNotes()}
-              style={[
-                styles.metricBentoCard,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
-                },
-              ]}>
-              <View style={styles.metricTopRow}>
-                <View style={[styles.metricIconBox, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.16)' : '#ECFDF5' }]}>
-                  <Icon name="microphone-outline" size={19} color="#34D399" />
-                </View>
-                <View style={[styles.airgapPill, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : '#D1FAE5' }]}>
-                  <AppText size={10.5} weight="bold" color="#10B981">
-                    OFFLINE
-                  </AppText>
-                </View>
-              </View>
-              <AppText size={13} weight="semibold" color={theme.colors.textSecondary} style={{ marginTop: 8 }} numberOfLines={1}>
-                Voice Notes
-              </AppText>
-            </UI.PressableScale>
-          </View>
-        </View>
-
-        {/* Sovereign AI Studio Spotlight Feature Card */}
+        {/* Sovereign AI Spotlight Feature Card */}
         <LinearGradient
-          colors={isDark ? ['#181924', '#14141B'] : ['#EEF2FF', '#FFFFFF']}
+          colors={isDark ? ['#1E293B', '#0F172A'] : ['#EEF2FF', '#FFFFFF']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[
             styles.hero,
             {
-              borderColor: isDark ? 'rgba(133, 133, 255, 0.22)' : '#E0E7FF',
+              borderColor: isDark ? 'rgba(129, 140, 248, 0.24)' : '#E0E7FF',
             },
           ]}>
           <View style={styles.heroTopRow}>
@@ -469,20 +416,24 @@ const HomeScreenContent: React.FC = () => {
               style={[
                 styles.heroBadgePill,
                 {
-                  backgroundColor: isDark ? 'rgba(133, 133, 255, 0.15)' : 'rgba(99, 102, 241, 0.12)',
-                  borderColor: isDark ? 'rgba(133, 133, 255, 0.3)' : 'rgba(99, 102, 241, 0.25)',
+                  backgroundColor: isDark ? 'rgba(99, 102, 241, 0.22)' : 'rgba(99, 102, 241, 0.12)',
+                  borderColor: isDark ? 'rgba(129, 140, 248, 0.35)' : 'rgba(99, 102, 241, 0.25)',
                   borderWidth: 1,
                 },
               ]}>
-              <Icon name="creation" size={11} color={theme.colors.primary} />
-              <AppText size={10} weight="bold" color={theme.colors.primary}>
-                ✦ SOVEREIGN STUDIO
+              <Icon name="creation" size={11} color={isDark ? '#C7D2FE' : theme.colors.primary} />
+              <AppText size={10} weight="bold" color={isDark ? '#C7D2FE' : theme.colors.primary}>
+                SOVEREIGN AI
               </AppText>
             </View>
             <View style={styles.nodeStatusRow}>
-              <View style={styles.nodeStatusDot} />
-              <AppText size={10.5} weight="semibold" color={isDark ? '#A1A1AA' : '#64748B'}>
-                Air-Gapped Node
+              <View style={[styles.nodeStatusDot, { backgroundColor: statusDotColor }]} />
+              <AppText size={10.5} weight="semibold" color={theme.colors.textTertiary}>
+                {connectionStatus === 'connected'
+                  ? totalSourcesCount > 0
+                    ? `${totalSourcesCount} ${totalSourcesCount === 1 ? 'Source' : 'Sources'} Ready`
+                    : 'Private Vault'
+                  : nodeBadgeText}
               </AppText>
             </View>
           </View>
@@ -494,7 +445,7 @@ const HomeScreenContent: React.FC = () => {
             size={18}
             style={{ marginTop: 10 }}
             numberOfLines={2}>
-            Sovereign AI Studio & Audio Briefings
+            Audio Briefings & Slide Decks
           </AppText>
 
           <AppText size={12} color={theme.colors.textSecondary} numberOfLines={2} style={{ marginTop: 4, lineHeight: 17 }}>
@@ -502,7 +453,7 @@ const HomeScreenContent: React.FC = () => {
           </AppText>
 
           {/* Interactive Audio Overview / Deep Dive Player Card */}
-          <UI.PressableScale
+          <UI.InteractiveTouch
             onPress={() => {
               if (workspaces && workspaces.length > 0) {
                 const ws = workspaces[0];
@@ -517,12 +468,16 @@ const HomeScreenContent: React.FC = () => {
                 appNav.openSlides({ topic: 'Executive Summary & Key Insights' });
               }
             }}
-            pressScale={0.98}
+            onDoublePress={() => {
+              setIsAudioActive(prev => !prev);
+            }}
+            accessibilityHint="Tap to open studio, double-tap to toggle audio playback"
+            pressScale={0.97}
             style={[
               styles.audioOverviewCard,
               {
-                backgroundColor: isDark ? 'rgba(23, 26, 42, 0.90)' : '#FFFFFF',
-                borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : '#E2E8F0',
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.92)' : '#FFFFFF',
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0',
               },
             ]}>
             <View style={styles.audioOverviewLeft}>
@@ -535,19 +490,17 @@ const HomeScreenContent: React.FC = () => {
                     {isCompact ? 'Audio Brief' : 'Audio Overview'}
                   </AppText>
                   <View style={[styles.liveAudioPill, { backgroundColor: 'rgba(52, 211, 153, 0.15)' }]}>
-                    <AppText size={10} weight="bold" color="#34D399">
+                    <AppText size={10} weight="bold" color={isDark ? '#34D399' : '#059669'}>
                       DEEP DIVE
                     </AppText>
                   </View>
                 </View>
-                <AppText size={12.5} color={theme.colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }}>
+                <AppText size={12} color={theme.colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }}>
                   {totalSourcesCount > 0
-                    ? isCompact
-                      ? `${totalSourcesCount} ${totalSourcesCount === 1 ? 'source' : 'sources'} grounded`
-                      : `Synthesizing ${totalSourcesCount} ${totalSourcesCount === 1 ? 'source' : 'sources'} • 5-slide briefing`
+                    ? `${totalSourcesCount} ${totalSourcesCount === 1 ? 'source' : 'sources'} • Interactive deck`
                     : isCompact
-                    ? 'Interactive podcast briefing'
-                    : 'Interactive podcast briefing & slides'}
+                      ? 'Interactive podcast briefing'
+                      : 'Interactive podcast & slide deck'}
                 </AppText>
               </View>
             </View>
@@ -561,20 +514,20 @@ const HomeScreenContent: React.FC = () => {
                 barWidth={3}
               />
             </View>
-          </UI.PressableScale>
+          </UI.InteractiveTouch>
         </LinearGradient>
 
-        {/* Complete Feature Showcase: 5 Studio AI Supertools */}
+        {/* Complete Feature Showcase: 4 Studio AI Supertools */}
         <View style={[styles.sectionHeaderRow, { marginTop: spacing.lg }]}>
           <AppText
             variant="label"
             color={theme.colors.textSecondary}
             weight="bold"
             style={styles.sectionTitle}>
-            STUDIO INTELLIGENCE TOOLS
+            INTELLIGENCE TOOLS
           </AppText>
           <AppText size={11} color={theme.colors.textTertiary}>
-            5 Advanced Capabilities
+            4 Advanced Capabilities
           </AppText>
         </View>
 
@@ -609,35 +562,110 @@ const HomeScreenContent: React.FC = () => {
           ))}
         </View>
 
-        {/* Recent Conversations Shelf (Shown when sessions exist) */}
-        {recentConversations.length > 0 && (
-          <>
-            <View style={[styles.sectionHeaderRow, { marginTop: spacing.lg }]}>
-              <View style={styles.rowCentered}>
-                <AppText
-                  variant="label"
-                  color={theme.colors.textSecondary}
-                  weight="bold"
-                  style={styles.sectionTitle}>
-                  RECENT CHAT SESSIONS
-                </AppText>
-                <View
-                  style={[
-                    styles.sourceCountBadge,
-                    { backgroundColor: isDark ? 'rgba(251, 191, 36, 0.15)' : '#FFFBEB' },
-                  ]}>
-                  <AppText size={11} weight="bold" color="#FBBF24">
-                    {recentConversations.length}
-                  </AppText>
-                </View>
-              </View>
-              <Pressable onPress={() => appNav.openChats()} hitSlop={8}>
-                <AppText color={theme.colors.primary} weight="bold" size={12}>
-                  View All →
-                </AppText>
-              </Pressable>
-            </View>
+        {/* Segmented Activity Hub: Toggle between Recent Chats & Sources without duplicates */}
+        <View style={[styles.sectionHeaderRow, { marginTop: spacing.lg }]}>
+          <View style={[styles.activityTabContainer, { backgroundColor: isDark ? 'rgba(23, 26, 42, 0.90)' : '#F1F5F9' }]}>
+            <UI.PressableScale
+              onPress={() => {
+                hapticFeedback.lightTick();
+                setActiveActivityTab('chats');
+              }}
+              style={[
+                styles.activityTabBtn,
+                activeActivityTab === 'chats' && [
+                  styles.activityTabBtnActive,
+                  {
+                    backgroundColor: isDark ? 'rgba(133, 133, 255, 0.22)' : '#FFFFFF',
+                    borderColor: isDark ? 'rgba(133, 133, 255, 0.40)' : theme.colors.border,
+                  },
+                ],
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Recent Chats (${recentConversations.length})`}>
+              <Icon
+                name="message-text-outline"
+                size={13}
+                color={activeActivityTab === 'chats' ? (isDark ? '#FBBF24' : '#D97706') : theme.colors.textTertiary}
+              />
+              <AppText
+                size={12}
+                weight="bold"
+                color={activeActivityTab === 'chats' ? theme.colors.textPrimary : theme.colors.textSecondary}
+                style={{ marginLeft: 5 }}>
+                {`Recent Chats (${recentConversations.length})`}
+              </AppText>
+            </UI.PressableScale>
 
+            <UI.PressableScale
+              onPress={() => {
+                hapticFeedback.lightTick();
+                setActiveActivityTab('sources');
+              }}
+              style={[
+                styles.activityTabBtn,
+                activeActivityTab === 'sources' && [
+                  styles.activityTabBtnActive,
+                  {
+                    backgroundColor: isDark ? 'rgba(133, 133, 255, 0.22)' : '#FFFFFF',
+                    borderColor: isDark ? 'rgba(133, 133, 255, 0.40)' : theme.colors.border,
+                  },
+                ],
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Notebook Sources (${totalSourcesCount})`}>
+              <Icon
+                name="file-document-outline"
+                size={13}
+                color={activeActivityTab === 'sources' ? theme.colors.primary : theme.colors.textTertiary}
+              />
+              <AppText
+                size={12}
+                weight="bold"
+                color={activeActivityTab === 'sources' ? theme.colors.textPrimary : theme.colors.textSecondary}
+                style={{ marginLeft: 5 }}>
+                {`Sources (${totalSourcesCount})`}
+              </AppText>
+            </UI.PressableScale>
+          </View>
+
+          <Pressable
+            onPress={() => (activeActivityTab === 'chats' ? appNav.openChats() : nav.navigate('Files' as never))}
+            hitSlop={8}>
+            <AppText color={theme.colors.primary} weight="bold" size={12}>
+              {activeActivityTab === 'chats' ? 'All Chats →' : 'Manage Sources →'}
+            </AppText>
+          </Pressable>
+        </View>
+
+        {activeActivityTab === 'chats' ? (
+          recentConversations.length === 0 ? (
+            <Card
+              bordered
+              padding
+              style={[
+                styles.emptySourcesCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
+                },
+              ]}>
+              <Icon name="message-text-outline" size={32} color={theme.colors.textTertiary} />
+              <AppText color={theme.colors.textPrimary} weight="bold" align="center" style={{ marginTop: 8 }}>
+                No chat sessions yet
+              </AppText>
+              <AppText size={12} color={theme.colors.textSecondary} align="center" style={{ marginTop: 2 }}>
+                Start a private, air-gapped conversation with local AI models.
+              </AppText>
+              <UI.PressableScale
+                onPress={() => appNav.openChat()}
+                style={[styles.emptyActionBtn, { backgroundColor: theme.colors.primary }]}>
+                <Icon name="plus" size={15} color={theme.colors.onPrimary} />
+                <AppText size={12} weight="bold" color={theme.colors.onPrimary} style={{ marginLeft: 4 }}>
+                  Start First Chat
+                </AppText>
+              </UI.PressableScale>
+            </Card>
+          ) : (
             <View style={{ gap: 8 }}>
               {recentConversations.map(conv => {
                 const convId = conv.id;
@@ -645,64 +673,39 @@ const HomeScreenContent: React.FC = () => {
                 const lastMsg = conv.lastMessage?.trim() || 'Continue exploring insights...';
 
                 return (
-                  <UI.PressableScale
+                  <UI.SwipeableRow
                     key={`conv_${convId}`}
-                    onPress={() => appNav.openChat('', undefined, convId)}
-                    pressScale={0.98}
-                    style={[
-                      styles.recentChatCard,
-                      {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
-                      },
-                    ]}>
-                    <View style={[styles.recentChatIconBox, { backgroundColor: isDark ? 'rgba(251, 191, 36, 0.14)' : '#FFFBEB' }]}>
-                      <Icon name="message-text-outline" size={18} color="#FBBF24" />
-                    </View>
-                    <View style={styles.flex}>
-                      <AppText weight="bold" size={13.5} color={theme.colors.textPrimary} numberOfLines={1}>
-                        {title}
-                      </AppText>
-                      <AppText size={12} color={theme.colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }}>
-                        {lastMsg}
-                      </AppText>
-                    </View>
-                    <Icon name="arrow-right" size={16} color={theme.colors.textTertiary} />
-                  </UI.PressableScale>
+                    onDelete={() => handleDeleteConversation(convId)}
+                    deleteLabel="Delete">
+                    <UI.PressableScale
+                      onPress={() => appNav.openChat('', undefined, convId)}
+                      pressScale={0.98}
+                      style={[
+                        styles.recentChatCard,
+                        {
+                          backgroundColor: theme.colors.surface,
+                          borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
+                        },
+                      ]}>
+                      <View style={[styles.recentChatIconBox, { backgroundColor: isDark ? 'rgba(251, 191, 36, 0.14)' : '#FFFBEB' }]}>
+                        <Icon name="message-text-outline" size={18} color="#FBBF24" />
+                      </View>
+                      <View style={styles.flex}>
+                        <AppText weight="bold" size={13.5} color={theme.colors.textPrimary} numberOfLines={1}>
+                          {title}
+                        </AppText>
+                        <AppText size={12} color={theme.colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }}>
+                          {lastMsg}
+                        </AppText>
+                      </View>
+                      <Icon name="arrow-right" size={16} color={theme.colors.textTertiary} />
+                    </UI.PressableScale>
+                  </UI.SwipeableRow>
                 );
               })}
             </View>
-          </>
-        )}
-
-        {/* NotebookLM Sources Shelf */}
-        <View style={[styles.sectionHeaderRow, { marginTop: spacing.lg }]}>
-          <View style={styles.rowCentered}>
-            <AppText
-              variant="label"
-              color={theme.colors.textSecondary}
-              weight="bold"
-              style={styles.sectionTitle}>
-              NOTEBOOK SOURCES
-            </AppText>
-            <View
-              style={[
-                styles.sourceCountBadge,
-                { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#EEF2FF' },
-              ]}>
-              <AppText size={11} weight="bold" color={isDark ? theme.colors.textPrimary : theme.colors.primary}>
-                {totalSourcesCount}
-              </AppText>
-            </View>
-          </View>
-          <Pressable onPress={() => nav.navigate('Files' as never)} hitSlop={8}>
-            <AppText color={theme.colors.primary} weight="bold" size={12}>
-              Manage Sources →
-            </AppText>
-          </Pressable>
-        </View>
-
-        {docsLoading ? (
+          )
+        ) : docsLoading ? (
           <DocumentListSkeleton count={3} />
         ) : sourceDocs.length === 0 ? (
           <Card
@@ -724,12 +727,7 @@ const HomeScreenContent: React.FC = () => {
             </AppText>
             <UI.PressableScale
               onPress={() => nav.navigate('Files' as never)}
-              style={[
-                styles.emptyActionBtn,
-                {
-                  backgroundColor: theme.colors.primary,
-                },
-              ]}>
+              style={[styles.emptyActionBtn, { backgroundColor: theme.colors.primary }]}>
               <Icon name="plus" size={15} color={theme.colors.onPrimary} />
               <AppText size={12} weight="bold" color={theme.colors.onPrimary} style={{ marginLeft: 4 }}>
                 Add First Source
@@ -760,7 +758,6 @@ const HomeScreenContent: React.FC = () => {
                       borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
                     },
                   ]}>
-                  {/* NotebookLM Source Citation Badge [1] */}
                   <View
                     style={[
                       styles.sourceIndexBadge,
@@ -797,9 +794,10 @@ const HomeScreenContent: React.FC = () => {
                     </View>
                   </View>
 
-                  <Pressable
+                  <UI.PressableScale
                     onPress={() => appNav.openChat('', docId)}
                     hitSlop={8}
+                    pressScale={0.96}
                     style={[
                       styles.docActionBtn,
                       {
@@ -814,14 +812,14 @@ const HomeScreenContent: React.FC = () => {
                     <AppText size={11} weight="bold" color={theme.colors.primary}>
                       Ask
                     </AppText>
-                  </Pressable>
+                  </UI.PressableScale>
                 </UI.PressableScale>
               );
             })}
           </View>
         )}
       </Screen>
-    </View>
+    </UI.AmbientBackground>
   );
 };
 
@@ -888,6 +886,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 12,
     marginTop: spacing.md,
@@ -901,40 +900,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  metricsGrid: {
-    gap: 8,
-    marginTop: spacing.sm,
-    width: '100%',
-  },
-  metricsRow: {
+  activityTabContainer: {
     flexDirection: 'row',
-    gap: 8,
-    width: '100%',
+    alignItems: 'center',
+    padding: 3,
+    borderRadius: radius.lg,
+    gap: 4,
   },
-  metricBentoCard: {
-    flex: 1,
-    minWidth: 0,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderRadius: 16,
+  activityTabBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: radius.md,
+  },
+  activityTabBtnActive: {
     borderWidth: 1,
-  },
-  metricTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  metricIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  airgapPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
   nodeStatusRow: {
     flexDirection: 'row',
@@ -949,7 +935,8 @@ const styles = StyleSheet.create({
   },
   hero: {
     marginTop: spacing.md,
-    borderRadius: radius.lg,
+    borderRadius: 20,
+    borderCurve: 'continuous',
     padding: spacing.lg,
     borderWidth: 1,
   },
@@ -974,6 +961,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: spacing.md,
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     marginTop: spacing.md,
   },
@@ -1109,6 +1097,7 @@ const styles = StyleSheet.create({
   toolCard: {
     padding: 14,
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     minHeight: 120,
   },

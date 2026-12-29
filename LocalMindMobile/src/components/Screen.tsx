@@ -1,14 +1,14 @@
 /** Screen scaffold — safe area + background + optional scroll. */
 import React from 'react';
 import {
+  KeyboardAvoidingView,
+  Platform,
+  RefreshControl,
   ScrollView,
+  StyleProp,
   StyleSheet,
   View,
   ViewStyle,
-  StyleProp,
-  RefreshControl,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTheme} from '../theme/useTheme';
@@ -18,6 +18,7 @@ interface ScreenProps {
   children: React.ReactNode;
   scroll?: boolean;
   keyboardAvoiding?: boolean;
+  transparent?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
   refreshing?: boolean;
@@ -30,6 +31,7 @@ export const Screen: React.FC<ScreenProps> = ({
   children,
   scroll = false,
   keyboardAvoiding = false,
+  transparent = false,
   contentContainerStyle,
   style,
   refreshing,
@@ -38,8 +40,9 @@ export const Screen: React.FC<ScreenProps> = ({
   edges = ['top', 'bottom'],
 }) => {
   const theme = useTheme();
+  const bgColor = transparent ? 'transparent' : theme.colors.background;
   const inner = (
-    <View style={[styles.inner, {backgroundColor: theme.colors.background}, style, contentContainerStyle]} testID={testID}>
+    <View style={[styles.inner, {backgroundColor: bgColor}, style, contentContainerStyle]} testID={testID}>
       {children}
     </View>
   );
@@ -66,7 +69,7 @@ export const Screen: React.FC<ScreenProps> = ({
   }
 
   return (
-    <SafeAreaView style={[styles.safe, {backgroundColor: theme.colors.background}]} edges={edges}>
+    <SafeAreaView style={[styles.safe, {backgroundColor: bgColor}]} edges={edges}>
       {keyboardAvoiding ? (
         <KeyboardAvoidingView
           style={styles.flex}

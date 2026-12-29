@@ -85,11 +85,13 @@ export const FilesScreen: React.FC = () => {
   const [_downloadingId, setDownloadingId] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const activePollsRef = useRef<Set<ReturnType<typeof setInterval>>>(new Set());
+  const isMountedRef = useRef(true);
 
   const syncDocuments = useCallback(async () => {
     try {
       // 1. Load local documents
       const localRows = (await FileRepository.getAll(DEFAULT_USER_ID)) || [];
+      if (!isMountedRef.current) return;
       const localMap = new Map<string, FileEntity>();
       const localByName = new Map<string, FileEntity>();
       localRows.forEach(r => {
@@ -221,20 +223,27 @@ export const FilesScreen: React.FC = () => {
         }
       }
 
+      if (!isMountedRef.current) return;
       setDocuments(unified);
       void qc.invalidateQueries({queryKey: queryKeys.documents.all});
     } catch (e) {
-      setError(toUserFacingError(e));
+      if (isMountedRef.current) {
+        setError(toUserFacingError(e));
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [qc]);
 
   // Cleanup all background timers on unmount
   useEffect(() => {
+    isMountedRef.current = true;
     const activePolls = activePollsRef.current;
     return () => {
+      isMountedRef.current = false;
       if (pollRef.current) {
         clearInterval(pollRef.current);
         pollRef.current = null;
@@ -980,31 +989,50 @@ export const FilesScreen: React.FC = () => {
           <DocumentListSkeleton count={5} />
         </View>
       ) : filteredDocs.length === 0 ? (
-        useNewDesign ? (
-          <UI.EmptyState
-            icon="file-document-outline"
-            title={searchQuery ? 'No matching sources' : 'No sources uploaded yet'}
-            message={
-              searchQuery
-                ? 'Try searching with a different filename.'
-                : 'Add PDF, Word, or text documents (up to 50 MB each) to ground your AI assistant with verified source citations.'
-            }
-            actionLabel="+ Add First Source"
-            onAction={handleUpload}
-          />
-        ) : (
-          <EmptyState
-            icon="file-upload-outline"
-            title={searchQuery ? 'No matching sources' : 'No sources uploaded yet'}
-            message={
-              searchQuery
-                ? 'Try searching with a different filename.'
-                : 'Add PDF, Word, or text documents (up to 50 MB each) to ground your AI assistant with verified source citations.'
-            }
-            actionLabel="+ Add First Source"
-            onAction={handleUpload}
-          />
-        )
+        (() => {
+          const hasQuery = Boolean(searchQuery.trim());
+          const hasFilter = activeFilter !== 'ALL';
+          const filterLabel =
+            activeFilter === 'DOCX' ? 'Word' : activeFilter === 'TXT' ? 'text' : activeFilter;
+          const emptyTitle = hasQuery
+            ? 'No matching sources'
+            : hasFilter
+              ? `No ${filterLabel} documents found`
+              : 'No sources uploaded yet';
+          const emptyMsg = hasQuery
+            ? 'Try searching with a different filename or clear the search filter.'
+            : hasFilter
+              ? `You have ${documents.length} grounded ${documents.length === 1 ? 'source' : 'sources'} in other formats. Show all sources or upload a ${filterLabel} document.`
+              : 'Add PDF, Word, or text documents (up to 50 MB each) to ground your AI assistant with verified source citations.';
+          const emptyActionLabel = hasQuery
+            ? 'Clear Search'
+            : hasFilter
+              ? 'Show All Sources'
+              : '+ Add First Source';
+          const emptyAction = hasQuery
+            ? () => setSearchQuery('')
+            : hasFilter
+              ? () => setActiveFilter('ALL')
+              : handleUpload;
+
+          return useNewDesign ? (
+            <UI.EmptyState
+              icon={hasFilter ? 'filter-off-outline' : 'file-document-outline'}
+              title={emptyTitle}
+              message={emptyMsg}
+              actionLabel={emptyActionLabel}
+              onAction={emptyAction}
+            />
+          ) : (
+            <EmptyState
+              icon={hasFilter ? 'filter-off-outline' : 'file-upload-outline'}
+              title={emptyTitle}
+              message={emptyMsg}
+              actionLabel={emptyActionLabel}
+              onAction={emptyAction}
+            />
+          );
+        })()
       ) : (
         <FlatList
           data={filteredDocs}
@@ -1072,7 +1100,7 @@ export const FilesScreen: React.FC = () => {
                         ) : null}
                         {item.totalChunks ? (
                           <AppText size={11} color={theme.colors.textSecondary}>
-                            • {item.totalChunks} chunks
+                            • {item.totalChunks} {item.totalChunks === 1 ? 'chunk' : 'chunks'}
                           </AppText>
                         ) : null}
                       </View>
@@ -1114,7 +1142,7 @@ export const FilesScreen: React.FC = () => {
                         ) : null}
                         {item.totalChunks ? (
                           <AppText size={11} color={theme.colors.textSecondary}>
-                            • {item.totalChunks} chunks
+                            • {item.totalChunks} {item.totalChunks === 1 ? 'chunk' : 'chunks'}
                           </AppText>
                         ) : null}
                       </View>
@@ -1240,9 +1268,10 @@ export const FilesScreen: React.FC = () => {
             onPress: () => {
               const doc = activeMenuDoc;
               setActiveMenuDoc(null);
-              if (doc?.backendId) {
+              const docId = doc?.backendId || (doc?.id != null ? String(doc.id) : undefined);
+              if (docId && doc) {
                 appNav.openDocumentViewer({
-                  documentId: doc.backendId,
+                  documentId: docId,
                   fileName: doc.fileName,
                 });
               }
@@ -1258,9 +1287,10 @@ export const FilesScreen: React.FC = () => {
             onPress: () => {
               const doc = activeMenuDoc;
               setActiveMenuDoc(null);
-              if (doc?.backendId) {
+              const docId = doc?.backendId || (doc?.id != null ? String(doc.id) : undefined);
+              if (docId && doc) {
                 appNav.openDocumentDetail({
-                  documentId: doc.backendId,
+                  documentId: docId,
                   fileName: doc.fileName,
                   status: doc.status,
                   summary: doc.summary,
@@ -1443,8 +1473,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.full,
+    paddingVertical: 6,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
   },
   uploadBanner: {
@@ -1480,6 +1511,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     gap: 10,
   },

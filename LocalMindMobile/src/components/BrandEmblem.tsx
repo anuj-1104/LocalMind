@@ -4,9 +4,8 @@
  * vectorized brain emblem, and optional ambient glow.
  */
 import React from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import { Icon } from './Icon';
 import { AppText } from './AppText';
 import { useTheme } from '../theme/useTheme';
 
@@ -85,7 +84,13 @@ export const BrandEmblem: React.FC<BrandEmblemProps> = ({
             borderColor: dark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(99, 102, 241, 0.25)',
           },
         ]}>
-        <Icon name="brain" size={iconSize} color="#FFFFFF" />
+        <Image
+          source={require('../assets/app_logo_white.png')}
+          style={{ width: iconSize, height: iconSize }}
+          resizeMode="contain"
+          accessibilityRole="image"
+          accessibilityLabel="LocalMind Official Logo"
+        />
       </LinearGradient>
     </View>
   );

@@ -29,10 +29,10 @@ import { useTheme } from '../theme/useTheme';
 import { radius, spacing, elevation } from '../theme/spacing';
 import { useResponsive } from '../utils/responsive';
 import { AuthApi } from '../api';
-import { toUserFacingError } from '../api/client';
+import { isNetworkError, toUserFacingError } from '../api/client';
 import { useAuthStore } from '../store/authStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { validateLogin, firstError } from '../utils/validators';
+import { validateLogin } from '../utils/validators';
 import { hapticFeedback } from '../services/hapticService';
 import type { AuthStackParamList } from '../navigation/types';
 
@@ -58,6 +58,7 @@ const LoginScreenInner: React.FC<Props> = ({ navigation }) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
+  const [isConnectionErr, setIsConnectionErr] = useState(false);
 
   const displayHost = (serverUrl || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
@@ -94,18 +95,21 @@ const LoginScreenInner: React.FC<Props> = ({ navigation }) => {
   const submit = async () => {
     const errs = validateLogin(email, password);
     setErrors(errs);
-    const first = firstError(errs);
-    if (first) {
-      setFormErr(first);
+    if (Object.keys(errs).length > 0) {
+      // Field errors render inline under each input; do not show server/network recovery banner
+      setFormErr(null);
+      setIsConnectionErr(false);
       return;
     }
     setLoading(true);
     setFormErr(null);
+    setIsConnectionErr(false);
     try {
       const res = await AuthApi.login(email.trim(), password);
       await setSession(res);
     } catch (e) {
       const errMsg = toUserFacingError(e);
+      setIsConnectionErr(isNetworkError(e) || connectionStatus !== 'connected');
       setFormErr(errMsg);
     } finally {
       setLoading(false);
@@ -200,7 +204,7 @@ const LoginScreenInner: React.FC<Props> = ({ navigation }) => {
 
             <Divider spacing={16} />
 
-            {/* Error banner with direct Server Settings link */}
+            {/* Error banner with contextual Server Settings / Offline recovery only on network failure */}
             {formErr ? (
               <View
                 style={[
@@ -222,37 +226,41 @@ const LoginScreenInner: React.FC<Props> = ({ navigation }) => {
                   <AppText size={13} color={colors.error} style={{ lineHeight: 18 }}>
                     {formErr}
                   </AppText>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Configure server IP connection"
-                    onPress={() => navigation.navigate('ServerConnection')}
-                    style={styles.changeServerLink}>
-                    <Icon
-                      name="server-network"
-                      size={13}
-                      color={colors.primary}
-                      style={{ marginRight: 4 }}
-                    />
-                    <AppText size={12} weight="bold" color={colors.primary}>
-                      Configure Server IP ({displayHost})
-                    </AppText>
-                  </Pressable>
+                  {(isConnectionErr || connectionStatus !== 'connected') ? (
+                    <>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Configure server IP connection"
+                        onPress={() => navigation.navigate('ServerConnection')}
+                        style={styles.changeServerLink}>
+                        <Icon
+                          name="server-network"
+                          size={13}
+                          color={colors.primary}
+                          style={{ marginRight: 4 }}
+                        />
+                        <AppText size={12} weight="bold" color={colors.primary}>
+                          Configure Server IP ({displayHost})
+                        </AppText>
+                      </Pressable>
 
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Continue in offline sovereign mode"
-                    onPress={enterOfflineMode}
-                    style={[styles.changeServerLink, { marginTop: 6 }]}>
-                    <Icon
-                      name="shield-check"
-                      size={13}
-                      color={colors.secondary}
-                      style={{ marginRight: 4 }}
-                    />
-                    <AppText size={12} weight="bold" color={colors.secondary}>
-                      Continue in Offline Sovereign Mode →
-                    </AppText>
-                  </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Continue in offline sovereign mode"
+                        onPress={enterOfflineMode}
+                        style={[styles.changeServerLink, { marginTop: 6 }]}>
+                        <Icon
+                          name="shield-check"
+                          size={13}
+                          color={colors.secondary}
+                          style={{ marginRight: 4 }}
+                        />
+                        <AppText size={12} weight="bold" color={colors.secondary}>
+                          Continue in Offline Sovereign Mode →
+                        </AppText>
+                      </Pressable>
+                    </>
+                  ) : null}
                 </View>
               </View>
             ) : null}
@@ -267,6 +275,7 @@ const LoginScreenInner: React.FC<Props> = ({ navigation }) => {
                   onChangeText={t => {
                     setEmail(t);
                     setFormErr(null);
+                    setErrors(prev => (prev.email ? { ...prev, email: '' } : prev));
                   }}
                   placeholder="name@example.com"
                   keyboardType="email-address"
@@ -283,6 +292,7 @@ const LoginScreenInner: React.FC<Props> = ({ navigation }) => {
                   onChangeText={t => {
                     setPassword(t);
                     setFormErr(null);
+                    setErrors(prev => (prev.password ? { ...prev, password: '' } : prev));
                   }}
                   placeholder="••••••••"
                   isPassword
@@ -327,7 +337,7 @@ const LoginScreenInner: React.FC<Props> = ({ navigation }) => {
             )}
 
             {/* Submit Button with Radiant Gradient */}
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Sign in to your account"
               disabled={loading}
@@ -335,9 +345,8 @@ const LoginScreenInner: React.FC<Props> = ({ navigation }) => {
                 hapticFeedback.mediumClick();
                 void submit();
               }}
-              style={({ pressed }) => [
+              style={[
                 styles.submitBtn,
-                pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
                 loading && { opacity: 0.7 },
               ]}>
               <LinearGradient
@@ -361,7 +370,7 @@ const LoginScreenInner: React.FC<Props> = ({ navigation }) => {
                   </View>
                 )}
               </LinearGradient>
-            </Pressable>
+            </PressableScale>
 
             <Divider label="OR" spacing={16} />
 

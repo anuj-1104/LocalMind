@@ -154,16 +154,16 @@ export const lightColors: ColorPalette = {
 };
 
 export const darkColors: ColorPalette = {
-  primary: '#5450E5', // High-contrast solid indigo (5.74:1 with #FFFFFF)
+  primary: '#6366F1', // Luminous slate-compatible indigo (accessible on #0B0F19 / #0F172A & white text)
   onPrimary: '#FFFFFF',
-  primaryContainer: '#1E1F30',
+  primaryContainer: 'rgba(99, 102, 241, 0.22)',
   onPrimaryContainer: '#E0E7FF',
-  secondary: '#64748B', // Neutral slate accent (no purple tint)
-  onSecondary: '#FFFFFF',
-  secondaryContainer: '#181924',
+  secondary: '#94A3B8',
+  onSecondary: '#0F172A',
+  secondaryContainer: '#1E293B',
   onSecondaryContainer: '#F1F5F9',
   tertiary: '#38BDF8',
-  accent: '#5450E5',
+  accent: '#6366F1',
 
   error: '#EF4444',
   onError: '#FFFFFF',
@@ -173,42 +173,42 @@ export const darkColors: ColorPalette = {
   successContainer: 'rgba(16, 185, 129, 0.15)',
   warning: '#FBBF24',
   warningContainer: 'rgba(251, 191, 36, 0.15)',
-  onWarning: '#0B0B0F', // Neutral black on warning yellow (11.77:1 contrast)
+  onWarning: '#0B0F19',
   info: '#38BDF8',
 
-  background: '#0B0B0F', // Pure neutral dark background
-  onBackground: '#F5F5F7',
-  surface: '#14141B', // Flat neutral card surface
-  surfaceElevated: '#1B1C26', // Elevated modals & sheets
-  onSurface: '#F5F5F7',
-  surfaceVariant: '#181924', // Subtle secondary filled areas
-  onSurfaceVariant: '#A1A1AA',
-  surfaceContainer: '#14141B',
-  surfaceContainerHigh: '#1B1C26',
-  card: '#14141B',
+  background: '#0B0F19', // Sleek dark slate background
+  onBackground: '#F8FAFC',
+  surface: '#0F172A', // Elevated slate card surface
+  surfaceElevated: '#1E293B', // Elevated modals, sheets & nested surfaces
+  onSurface: '#F8FAFC',
+  surfaceVariant: '#1E293B',
+  onSurfaceVariant: '#CBD5E1',
+  surfaceContainer: '#0F172A',
+  surfaceContainerHigh: '#1E293B',
+  card: '#0F172A',
 
-  inputBg: '#14141B',
-  inputBorder: '#292933',
-  inputBorderFocus: '#5450E5', // 2px solid crisp focus ring
-  glassBg: '#1B1C26', // Solid elevated replacement (no blur stutter on Android)
-  glassBorder: '#292933',
+  inputBg: '#0F172A',
+  inputBorder: 'rgba(255, 255, 255, 0.12)',
+  inputBorderFocus: '#6366F1',
+  glassBg: '#1E293B',
+  glassBorder: 'rgba(255, 255, 255, 0.08)',
 
-  outline: '#292933',
-  outlineVariant: '#292933', // 1px hairline border
-  divider: '#292933',
-  border: '#292933',
+  outline: 'rgba(255, 255, 255, 0.14)',
+  outlineVariant: 'rgba(255, 255, 255, 0.08)',
+  divider: 'rgba(255, 255, 255, 0.08)',
+  border: 'rgba(255, 255, 255, 0.08)',
 
-  textPrimary: '#F5F5F7', // 18.04:1 contrast
-  textSecondary: '#A1A1AA', // 7.15:1 contrast
-  textTertiary: '#8E8EA0', // 5.70:1 contrast (AA Pass)
-  textDisabled: '#71717A',
+  textPrimary: '#F8FAFC',
+  textSecondary: '#CBD5E1',
+  textTertiary: '#94A3B8',
+  textDisabled: '#64748B',
 
-  bubbleUser: '#5450E5',
-  bubbleAi: '#181924',
+  bubbleUser: '#4F46E5',
+  bubbleAi: '#1E293B',
 
-  codeBg: '#14141B',
-  codeFg: '#E4E4E7',
-  inlineCodeBg: '#1B1C26',
+  codeBg: '#0B0F19',
+  codeFg: '#E2E8F0',
+  inlineCodeBg: '#1E293B',
 
   shadow: '#000000',
   scrim: 'rgba(0, 0, 0, 0.75)',
@@ -219,6 +219,6 @@ export const darkColors: ColorPalette = {
   accentGlow: 'rgba(99, 102, 241, 0.18)',
   brandViolet: '#A78BFA',
   brandCyan: '#22D3EE',
-  gradientCard: ['#161824', '#11121C'],
-  gradientHeader: ['#141522', '#0B0B0F'],
+  gradientCard: ['#1E293B', '#0F172A'],
+  gradientHeader: ['#0F172A', '#0B0F19'],
 };

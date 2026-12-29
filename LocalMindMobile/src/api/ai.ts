@@ -3,6 +3,12 @@
  */
 import {apiClient} from './client';
 import {ENDPOINTS} from '../constants/endpoints';
+import {
+  compareKnowledgeOffline,
+  isNetworkError,
+  isOfflineSession,
+  researchOffline,
+} from '../services/offlineFallback';
 import type {ApiResponse} from '../types/api';
 import type {ResearchCompareResponse, ResearchResponse} from '../types/api-models';
 
@@ -11,27 +17,47 @@ export const AiApi = {
     query: string,
     depth: 'quick' | 'comprehensive' | 'deep' | number = 'comprehensive',
   ): Promise<ResearchResponse> {
-    const res = await apiClient.post<ApiResponse<ResearchResponse>>(ENDPOINTS.ai.research, {
-      query,
-      depth,
-    });
-    if (!res.data.success || !res.data.data) {
-      throw new Error(res.data.message || 'AI Research execution failed');
+    if (await isOfflineSession()) {
+      return researchOffline(query);
     }
-    return res.data.data;
+    try {
+      const res = await apiClient.post<ApiResponse<ResearchResponse>>(ENDPOINTS.ai.research, {
+        query,
+        depth,
+      });
+      if (!res.data.success || !res.data.data) {
+        throw new Error(res.data.message || 'AI Research execution failed');
+      }
+      return res.data.data;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return researchOffline(query);
+      }
+      throw err;
+    }
   },
 
   async compareKnowledge(docId: string, topic: string): Promise<ResearchCompareResponse> {
-    const res = await apiClient.post<ApiResponse<ResearchCompareResponse>>(
-      ENDPOINTS.ai.researchCompare,
-      {
-        document_id: docId,
-        topic,
-      },
-    );
-    if (!res.data.success || !res.data.data) {
-      throw new Error(res.data.message || 'AI Knowledge comparison failed');
+    if (await isOfflineSession()) {
+      return compareKnowledgeOffline(docId, topic);
     }
-    return res.data.data;
+    try {
+      const res = await apiClient.post<ApiResponse<ResearchCompareResponse>>(
+        ENDPOINTS.ai.researchCompare,
+        {
+          document_id: docId,
+          topic,
+        },
+      );
+      if (!res.data.success || !res.data.data) {
+        throw new Error(res.data.message || 'AI Knowledge comparison failed');
+      }
+      return res.data.data;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return compareKnowledgeOffline(docId, topic);
+      }
+      throw err;
+    }
   },
 };

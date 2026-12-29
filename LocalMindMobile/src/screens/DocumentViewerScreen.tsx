@@ -7,9 +7,11 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -25,10 +27,12 @@ import {Icon} from '../components/Icon';
 import {LoadingView} from '../components/States';
 import {Button} from '../components/Button';
 import {ConfirmDialog} from '../components/Misc';
+import {Markdown} from '../components/Markdown';
 import {DocumentApi} from '../api';
 import {toUserFacingError} from '../api/client';
 import {SecureStorage} from '../services/secureStorage';
 import {FileRepository} from '../services/localDb';
+import {extractTextFromFile} from '../services/documentParser';
 import {showLocalNotification, showToast} from '../services/notificationService';
 import {useAppNavigation} from '../hooks/useAppNavigation';
 import {useTheme} from '../theme/useTheme';
@@ -61,17 +65,30 @@ export const DocumentViewerScreen: React.FC = () => {
   const [isDownloading, setIsDownloading] = useState(false);
   const [showDownloadDialog, setShowDownloadDialog] = useState(false);
 
-  // Deep-linking to referenced page and excerpt state
-  const [currentPage, setCurrentPage] = useState<number>(initialPage && initialPage > 0 ? initialPage : 1);
+  // Decoupled page states:
+  // - displayedPage: updates on scroll for top bar & navigation pill.
+  // - targetPage: passed to native <Pdf>, only changed when deliberately jumping.
+  // This prevents the scroll-interruption render loop and eliminates page rendering delays.
+  const [displayedPage, setDisplayedPage] = useState<number>(initialPage && initialPage > 0 ? initialPage : 1);
+  const [targetPage, setTargetPage] = useState<number>(initialPage && initialPage > 0 ? initialPage : 1);
   const [totalPages, setTotalPages] = useState<number>(1);
   const [showSnippet, setShowSnippet] = useState<boolean>(Boolean(snippet));
+  const [showJumpModal, setShowJumpModal] = useState<boolean>(false);
+  const [jumpPageInput, setJumpPageInput] = useState<string>('');
 
   const typeInfo = getFileTypeInfo(fileName || 'document.pdf');
   const ext = typeInfo.extension;
   const isTextType = ['txt', 'md', 'csv', 'json', 'js', 'ts', 'py', 'cpp', 'c', 'xml', 'log'].includes(ext);
+  const isWordType = ['docx', 'doc'].includes(ext);
   const isPdfType = ext === 'pdf';
   const isImageType = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext);
-  const canPreviewLocally = isTextType || isPdfType || isImageType;
+  const canPreviewLocally = isTextType || isPdfType || isImageType || isWordType;
+
+  const jumpToPage = useCallback((newPage: number) => {
+    const bounded = Math.max(1, Math.min(newPage, totalPages));
+    setDisplayedPage(bounded);
+    setTargetPage(bounded);
+  }, [totalPages]);
 
   const initPreview = useCallback(async () => {
     if (!documentId) return;
@@ -109,8 +126,44 @@ export const DocumentViewerScreen: React.FC = () => {
             } catch {
               setTextContent('Could not read the text file.');
             }
+          } else if (isWordType) {
+            try {
+              const parsed = await extractTextFromFile(localPath, fileName || 'document.docx');
+              if (parsed.text && parsed.text.trim().length > 0) {
+                setTextContent(parsed.text);
+              } else {
+                const exp = await DocumentApi.export(documentId);
+                if (exp.markdown_content) {
+                  setTextContent(exp.markdown_content);
+                } else {
+                  setTextContent('No extractable text found in this Word document.');
+                }
+              }
+            } catch {
+              try {
+                const exp = await DocumentApi.export(documentId);
+                if (exp.markdown_content) {
+                  setTextContent(exp.markdown_content);
+                } else {
+                  setTextContent('Could not extract text from the Word document.');
+                }
+              } catch {
+                setTextContent('Could not extract text from the Word document.');
+              }
+            }
           }
         } else {
+          // If cache download failed, fallback to backend export for text/word
+          if (isWordType || isTextType) {
+            try {
+              const exp = await DocumentApi.export(documentId);
+              if (exp.markdown_content) {
+                setTextContent(exp.markdown_content);
+                setLoading(false);
+                return;
+              }
+            } catch {}
+          }
           setError('Could not fetch the document for preview. Check your connection or try downloading it.');
         }
       }
@@ -119,7 +172,7 @@ export const DocumentViewerScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [documentId, fileName, ext, canPreviewLocally, isTextType]);
+  }, [documentId, fileName, ext, canPreviewLocally, isTextType, isWordType]);
 
   useEffect(() => {
     void initPreview();
@@ -161,7 +214,7 @@ export const DocumentViewerScreen: React.FC = () => {
 
   return (
     <UI.ErrorBoundary name="DocumentViewerScreen">
-    <Screen style={{backgroundColor: theme.colors.background}}>
+    <Screen edges={['bottom']} style={{backgroundColor: theme.colors.background}}>
       {/* Top Navigation & Controls Header */}
       <View
         style={[
@@ -178,7 +231,7 @@ export const DocumentViewerScreen: React.FC = () => {
             </AppText>
             <AppText size={11} color={theme.colors.textSecondary} numberOfLines={1}>
               {typeInfo.label}
-              {isPdfType && totalPages > 1 ? ` • Page ${currentPage} of ${totalPages}` : ' • In-App Document Viewer'}
+              {isPdfType && totalPages > 1 ? ` • Page ${displayedPage} of ${totalPages}` : ' • In-App Document Viewer'}
               {initialPage && initialPage > 0 ? ` (Source p. ${initialPage})` : ''}
             </AppText>
           </View>
@@ -228,7 +281,12 @@ export const DocumentViewerScreen: React.FC = () => {
                 ? { uri: previewPath.startsWith('file://') ? previewPath : `file://${previewPath}`, cache: true }
                 : { uri: fileUrl, headers: token ? { Authorization: `Bearer ${token}` } : undefined, cache: true }
             }
-            page={currentPage}
+            page={targetPage}
+            fitPolicy={0}
+            spacing={8}
+            minScale={1.0}
+            maxScale={3.0}
+            scale={1.0}
             style={[
               styles.pdf,
               {
@@ -238,13 +296,15 @@ export const DocumentViewerScreen: React.FC = () => {
             trustAllCerts={false}
             enablePaging={false}
             horizontal={false}
-            enableAnnotationRendering={true}
+            enableAnnotationRendering={false}
+            enableAntialiasing={true}
+            showsVerticalScrollIndicator={true}
             onLoadComplete={(numberOfPages: number) => {
               setWebLoading(false);
               setTotalPages(numberOfPages);
             }}
             onPageChanged={(page: number, numberOfPages: number) => {
-              setCurrentPage(page);
+              setDisplayedPage(page);
               setTotalPages(numberOfPages);
             }}
             onError={(e: any) => {
@@ -261,13 +321,11 @@ export const DocumentViewerScreen: React.FC = () => {
             </View>
           ) : null}
         </View>
-      ) : previewPath && isTextType ? (
+      ) : (previewPath || textContent) && (isTextType || isWordType) ? (
         <ScrollView
           style={[styles.viewerContainer, {marginBottom: 54 + Math.max(insets.bottom, spacing.md)}]}
           contentContainerStyle={[styles.textContainer, {paddingBottom: Math.max(insets.bottom + 80, 100)}]}>
-          <AppText size={14} style={styles.textPreview}>
-            {textContent || 'Loading text content...'}
-          </AppText>
+          <Markdown content={textContent || 'Loading document content...'} />
         </ScrollView>
       ) : previewPath && isImageType ? (
         <View style={[styles.viewerContainer, {marginBottom: 54 + Math.max(insets.bottom, spacing.md)}]}>
@@ -386,6 +444,68 @@ export const DocumentViewerScreen: React.FC = () => {
         </View>
       ) : null}
 
+      {/* Floating Fast Page Navigation Pill */}
+      {isPdfType && totalPages > 1 ? (
+        <View
+          style={[
+            styles.floatingPagePill,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.outlineVariant,
+              bottom:
+                68 +
+                Math.max(insets.bottom, spacing.md) +
+                (snippet ? (showSnippet ? 140 : 44) : 0),
+              ...elevation(3, theme.colors.shadow),
+            },
+          ]}>
+          <PressableComp
+            onPress={() => jumpToPage(displayedPage - 1)}
+            disabled={displayedPage <= 1}
+            hitSlop={8}
+            style={[styles.pagePillBtn, displayedPage <= 1 && styles.pagePillBtnDisabled]}>
+            <Icon
+              name="chevron-left"
+              size={20}
+              color={displayedPage <= 1 ? theme.colors.textTertiary : theme.colors.textPrimary}
+            />
+          </PressableComp>
+
+          <PressableComp
+            onPress={() => {
+              setJumpPageInput(String(displayedPage));
+              setShowJumpModal(true);
+            }}
+            hitSlop={6}
+            style={styles.pagePillCenter}>
+            <AppText weight="bold" size={13} color={theme.colors.textPrimary}>
+              Page {displayedPage}{' '}
+              <AppText size={12} color={theme.colors.textSecondary}>
+                / {totalPages}
+              </AppText>
+            </AppText>
+            <Icon
+              name="unfold-more-horizontal"
+              size={14}
+              color={theme.colors.textTertiary}
+              style={{marginLeft: 4}}
+            />
+          </PressableComp>
+
+          <PressableComp
+            onPress={() => jumpToPage(displayedPage + 1)}
+            disabled={displayedPage >= totalPages}
+            hitSlop={8}
+            style={[styles.pagePillBtn, displayedPage >= totalPages && styles.pagePillBtnDisabled]}>
+            <Icon
+              name="chevron-right"
+              size={20}
+              color={displayedPage >= totalPages ? theme.colors.textTertiary : theme.colors.textPrimary}
+            />
+          </PressableComp>
+        </View>
+      ) : null}
+
       {/* Floating Bottom AI Action Bar */}
       <View
         style={[
@@ -426,6 +546,69 @@ export const DocumentViewerScreen: React.FC = () => {
           </AppText>
         </PressableComp>
       </View>
+
+      {/* Jump to Page Modal Dialog */}
+      <Modal
+        visible={showJumpModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowJumpModal(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setShowJumpModal(false)}>
+          <Pressable
+            style={[
+              styles.modalContent,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.outlineVariant,
+                ...elevation(3, theme.colors.shadow),
+              },
+            ]}
+            onPress={e => e.stopPropagation()}>
+            <AppText weight="bold" size={16} color={theme.colors.textPrimary}>
+              Jump to Page
+            </AppText>
+            <AppText size={13} color={theme.colors.textSecondary} style={{marginTop: 4, marginBottom: 14}}>
+              Enter a page between 1 and {totalPages}:
+            </AppText>
+            <TextInput
+              style={[
+                styles.jumpInput,
+                {
+                  color: theme.colors.textPrimary,
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outline,
+                },
+              ]}
+              keyboardType="number-pad"
+              value={jumpPageInput}
+              onChangeText={setJumpPageInput}
+              selectTextOnFocus
+              autoFocus
+              maxLength={5}
+            />
+            <View style={styles.modalActions}>
+              <Button
+                title="Cancel"
+                variant="tonal"
+                onPress={() => setShowJumpModal(false)}
+                style={{flex: 1, marginRight: 8}}
+              />
+              <Button
+                title="Go"
+                variant="primary"
+                onPress={() => {
+                  const pageNum = parseInt(jumpPageInput, 10);
+                  if (!isNaN(pageNum)) {
+                    jumpToPage(pageNum);
+                  }
+                  setShowJumpModal(false);
+                }}
+                style={{flex: 1}}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Download confirmation — never downloads without the user's explicit "Yes". */}
       <ConfirmDialog
@@ -573,6 +756,60 @@ const styles = StyleSheet.create({
   },
   snippetHeaderRight: {
     flexDirection: 'row',
+    alignItems: 'center',
+  },
+  floatingPagePill: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    zIndex: 20,
+  },
+  pagePillBtn: {
+    padding: 6,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pagePillBtnDisabled: {
+    opacity: 0.35,
+  },
+  pagePillCenter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 320,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    padding: spacing.lg,
+  },
+  jumpInput: {
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    fontSize: 16,
+    textAlign: 'center',
+    marginBottom: spacing.lg,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
 });

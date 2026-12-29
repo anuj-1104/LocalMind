@@ -11,7 +11,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
   Animated,
-  Image,
   ScrollView,
   StyleSheet,
   View,
@@ -82,6 +81,7 @@ const WelcomeScreenInner: React.FC<Props> = ({ navigation }) => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const connectionStatus = useSettingsStore(s => s.connectionStatus);
+  const connectionDetail = useSettingsStore(s => s.connectionDetail);
   const serverUrl = useSettingsStore(s => s.serverUrl);
   const isConnected = connectionStatus === 'connected';
   const isProbing = connectionStatus === 'probing';
@@ -132,7 +132,7 @@ const WelcomeScreenInner: React.FC<Props> = ({ navigation }) => {
   const statusText = isConnected
     ? `Server Online (${serverUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')})`
     : isProbing
-      ? 'Connecting to Server...'
+      ? (connectionDetail || 'Connecting to Server...')
       : 'Server Offline • Tap to Connect';
 
   return (
@@ -382,6 +382,24 @@ const WelcomeScreenInner: React.FC<Props> = ({ navigation }) => {
                 color={theme.colors.textTertiary}
                 style={{ marginLeft: 4 }}
               />
+            </PressableScale>
+
+            {/* Replay Onboarding Tour Link */}
+            <PressableScale
+              onPress={() => navigation.navigate('Onboarding')}
+              style={styles.tourLink}
+              hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
+              accessibilityRole="button"
+              accessibilityLabel="Replay intro features tour">
+              <Icon
+                name="compass-outline"
+                size={14}
+                color={theme.colors.textTertiary}
+                style={{ marginRight: 6 }}
+              />
+              <AppText size={12} weight="semibold" color={theme.colors.textSecondary}>
+                Replay Feature Tour
+              </AppText>
             </PressableScale>
           </View>
         </Animated.View>
@@ -637,5 +655,13 @@ const styles = StyleSheet.create({
   },
   serverStatusText: {
     maxWidth: 240,
+  },
+  tourLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    alignSelf: 'center',
+    marginTop: 2,
   },
 });

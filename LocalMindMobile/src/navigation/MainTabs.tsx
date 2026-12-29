@@ -40,6 +40,67 @@ const TAB_TITLES: Record<keyof MainTabParamList, string> = {
   Files: 'Documents',
 };
 
+const renderTabIcon = (
+  name: keyof MainTabParamList,
+  focused: boolean,
+  theme: ReturnType<typeof useTheme>,
+  useNewDesign: boolean,
+) => {
+  const [inactiveIcon, activeIcon] = ICONS[name];
+  const iconName = focused ? activeIcon : inactiveIcon;
+  const activePillBg = useNewDesign
+    ? theme.dark
+      ? 'rgba(99, 102, 241, 0.18)'
+      : 'rgba(79, 70, 229, 0.10)'
+    : theme.dark
+      ? 'rgba(133, 133, 255, 0.16)'
+      : theme.colors.primaryContainer;
+
+  return (
+    <View
+      style={[
+        styles.iconPill,
+        focused && {
+          backgroundColor: activePillBg,
+          borderWidth: useNewDesign && theme.dark ? 1 : 0,
+          borderColor: 'rgba(99, 102, 241, 0.28)',
+        },
+      ]}>
+      <Icon
+        name={iconName}
+        size={22}
+        color={focused ? theme.colors.primary : theme.colors.textSecondary}
+      />
+    </View>
+  );
+};
+
+const renderTabLabel = (
+  name: keyof MainTabParamList,
+  focused: boolean,
+  theme: ReturnType<typeof useTheme>,
+  useNewDesign: boolean,
+) => (
+  <View style={styles.labelCol}>
+    <AppText
+      size={useNewDesign ? 11.5 : 12}
+      numberOfLines={1}
+      weight={focused ? 'bold' : 'medium'}
+      color={focused ? theme.colors.primary : theme.colors.textSecondary}
+      style={styles.labelText}>
+      {TAB_TITLES[name]}
+    </AppText>
+    {useNewDesign && focused && (
+      <View
+        style={[
+          styles.activeDot,
+          { backgroundColor: theme.colors.primary },
+        ]}
+      />
+    )}
+  </View>
+);
+
 export const MainTabs: React.FC = () => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -51,10 +112,10 @@ export const MainTabs: React.FC = () => {
 
   const tabBgColor = useNewDesign
     ? theme.dark
-      ? '#0E0F18'
+      ? '#0B0F19'
       : '#FFFFFF'
     : theme.dark
-      ? '#11121C'
+      ? '#0F172A'
       : '#FFFFFF';
 
   const tabBorderColor = useNewDesign
@@ -112,55 +173,8 @@ export const MainTabs: React.FC = () => {
           options={{
             title: TAB_TITLES[name],
             tabBarAccessibilityLabel: `${TAB_TITLES[name]} tab`,
-            tabBarIcon: ({ focused }) => {
-              const [inactiveIcon, activeIcon] = ICONS[name];
-              const iconName = focused ? activeIcon : inactiveIcon;
-              const activePillBg = useNewDesign
-                ? theme.dark
-                  ? 'rgba(99, 102, 241, 0.18)'
-                  : 'rgba(79, 70, 229, 0.10)'
-                : theme.dark
-                  ? 'rgba(133, 133, 255, 0.16)'
-                  : theme.colors.primaryContainer;
-
-              return (
-                <View
-                  style={[
-                    styles.iconPill,
-                    focused && {
-                      backgroundColor: activePillBg,
-                      borderWidth: useNewDesign && theme.dark ? 1 : 0,
-                      borderColor: 'rgba(99, 102, 241, 0.28)',
-                    },
-                  ]}>
-                  <Icon
-                    name={iconName}
-                    size={22}
-                    color={focused ? theme.colors.primary : theme.colors.textSecondary}
-                  />
-                </View>
-              );
-            },
-            tabBarLabel: ({ focused }) => (
-              <View style={styles.labelCol}>
-                <AppText
-                  size={useNewDesign ? 11.5 : 12}
-                  numberOfLines={1}
-                  weight={focused ? 'bold' : 'medium'}
-                  color={focused ? theme.colors.primary : theme.colors.textSecondary}
-                  style={styles.labelText}>
-                  {TAB_TITLES[name]}
-                </AppText>
-                {useNewDesign && focused && (
-                  <View
-                    style={[
-                      styles.activeDot,
-                      { backgroundColor: theme.colors.primary },
-                    ]}
-                  />
-                )}
-              </View>
-            ),
+            tabBarIcon: ({ focused }) => renderTabIcon(name, focused, theme, useNewDesign),
+            tabBarLabel: ({ focused }) => renderTabLabel(name, focused, theme, useNewDesign),
           }}
         />
       ))}

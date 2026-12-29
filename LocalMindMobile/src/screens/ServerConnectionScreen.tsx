@@ -7,9 +7,8 @@
  * - Ping latency testing with instant health check
  * - Works both in Auth flow (pre-login) and Main flow (Settings)
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -23,18 +22,19 @@ import { Icon } from '../components/Icon';
 import { HeaderBar } from '../components/HeaderBar';
 import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import { Chip } from '../components/ui/Chip';
-import { Input } from '../components/ui/Input';
+import { PressableScale } from '../components/PressableScale';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing, elevation } from '../theme/spacing';
 import { useSettingsStore } from '../store/settingsStore';
 import { HealthApi } from '../api';
 import { validateServerUrl } from '../utils/validators';
 import { hapticFeedback } from '../services/hapticService';
+import { DEFAULT_SERVER_URL } from '../config/env';
 
 const PRESETS = [
+  { label: 'Host Wi-Fi', url: DEFAULT_SERVER_URL },
+  { label: 'USB Reverse', url: 'http://127.0.0.1:8000/' },
   { label: 'Emulator', url: 'http://10.0.2.2:8000/' },
-  { label: 'Local PC', url: 'http://127.0.0.1:8000/' },
-  { label: 'Local Wi-Fi', url: 'http://192.168.1.100:8000/' },
 ];
 
 export const ServerConnectionScreen: React.FC = () => (
@@ -60,6 +60,12 @@ const ServerConnectionScreenInner: React.FC = () => {
   const [probing, setProbing] = useState(false);
   const [discovering, setDiscovering] = useState(false);
 
+  useEffect(() => {
+    if (currentServerUrl) {
+      setUrl(currentServerUrl);
+    }
+  }, [currentServerUrl]);
+
   const handleBack = () => {
     hapticFeedback.lightTick();
     if (navigation.canGoBack()) {
@@ -72,7 +78,7 @@ const ServerConnectionScreenInner: React.FC = () => {
     setDiscovering(true);
     setConnectionStatus('probing', 'Scanning local network for LocalMind host...');
     try {
-      const discovered = await useSettingsStore.getState().probeServerConnection();
+      const discovered = await useSettingsStore.getState().autoDiscoverServer();
       if (discovered) {
         setUrl(useSettingsStore.getState().serverUrl);
       }
@@ -213,8 +219,9 @@ const ServerConnectionScreenInner: React.FC = () => {
                   );
                 }
                 return (
-                  <Pressable
+                  <PressableScale
                     key={p.label}
+                    pressScale={0.96}
                     onPress={() => {
                       hapticFeedback.lightTick();
                       setUrl(p.url);
@@ -235,7 +242,7 @@ const ServerConnectionScreenInner: React.FC = () => {
                       color={isActive ? theme.colors.primary : theme.colors.textSecondary}>
                       {p.label}
                     </AppText>
-                  </Pressable>
+                  </PressableScale>
                 );
               })}
             </View>

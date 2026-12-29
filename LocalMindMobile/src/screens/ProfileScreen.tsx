@@ -6,15 +6,17 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Switch,
   TextInput,
   View,
   KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import { Screen } from '../components/Screen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -123,6 +125,66 @@ export const ProfileScreen: React.FC = () => {
   const [languageSearchQuery, setLanguageSearchQuery] = useState('');
   const [editNameInput, setEditNameInput] = useState('');
   const [isPlayingVoice, setIsPlayingVoice] = useState(false);
+  const [biometricLock, setBiometricLock] = useState(false);
+  const [isExportingArchive, setIsExportingArchive] = useState(false);
+
+  useEffect(() => {
+    void AsyncStorage.getItem('@localmind_biometric_lock').then(v => {
+      if (v === 'true') setBiometricLock(true);
+    });
+  }, []);
+
+  const handleToggleBiometricLock = async (value: boolean) => {
+    hapticFeedback.lightTick();
+    setBiometricLock(value);
+    await AsyncStorage.setItem('@localmind_biometric_lock', value ? 'true' : 'false');
+    toast.success(value ? 'Biometric App Shield enabled.' : 'Biometric App Shield disabled.');
+  };
+
+  const handleExportSovereignArchive = async () => {
+    setIsExportingArchive(true);
+    hapticFeedback.lightTick();
+    try {
+      const [convs, files] = await Promise.all([
+        ConversationRepository.getAll(DEFAULT_USER_ID),
+        FileRepository.getAll(DEFAULT_USER_ID),
+      ]);
+
+      const archiveData = {
+        app: 'LocalMind Sovereign AI',
+        version: '1.0.0',
+        exportedAt: new Date().toISOString(),
+        user: {
+          id: user?.id,
+          name: localUser?.name || user?.name,
+          email: user?.email,
+        },
+        stats: {
+          conversationsCount: convs.length,
+          filesCount: files.length,
+        },
+        conversations: convs,
+        files: files.map(f => ({
+          fileName: f.fileName,
+          size: f.size,
+          uploadTimestamp: f.uploadTimestamp,
+          status: f.status,
+          backendId: f.backendId,
+        })),
+      };
+
+      const jsonStr = JSON.stringify(archiveData, null, 2);
+      await Share.share({
+        title: 'LocalMind Sovereign Archive',
+        message: jsonStr,
+      });
+      toast.success('Sovereign data archive exported.');
+    } catch {
+      toast.error('Could not export sovereign archive.');
+    } finally {
+      setIsExportingArchive(false);
+    }
+  };
 
   const currentLangObj =
     SUPPORTED_TTS_LANGUAGES.find(l => l.code === ttsLanguage) ||
@@ -737,9 +799,84 @@ export const ProfileScreen: React.FC = () => {
           </View>
           <Icon name="chevron-right" size={20} color={theme.colors.textTertiary} />
         </PressableComp>
+
+        <PressableComp
+          onPress={() => void handleExportSovereignArchive()}
+          disabled={isExportingArchive}
+          style={[styles.itemRow, { borderTopWidth: 1, borderTopColor: theme.colors.outlineVariant }]}
+          accessibilityRole="button"
+          accessibilityLabel="Export sovereign data archive">
+          <View style={[styles.itemIconCircle, { backgroundColor: `${theme.colors.primary}14` }]}>
+            <Icon name="database-export-outline" size={20} color={theme.colors.primary} />
+          </View>
+          <View style={styles.flex}>
+            <AppText weight="bold" size={14} color={theme.colors.textPrimary}>
+              {isExportingArchive ? 'Preparing Backup...' : 'Export Sovereign Archive'}
+            </AppText>
+            <AppText size={12} color={theme.colors.textSecondary}>
+              Export full JSON backup of chats and documents catalog
+            </AppText>
+          </View>
+          <Icon name="chevron-right" size={20} color={theme.colors.textTertiary} />
+        </PressableComp>
       </View>
 
-      {/* 6. Application Details */}
+      {/* 6. Security & Air-Gapped Privacy */}
+      <View style={styles.sectionHeaderRow}>
+        <Icon name="shield-lock-outline" size={16} color={theme.colors.primary} />
+        <AppText variant="label" weight="bold" color={theme.colors.primary} style={styles.sectionHeaderText}>
+          SECURITY & AIR-GAPPED PRIVACY
+        </AppText>
+      </View>
+
+      <View
+        style={[
+          styles.groupCard,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.outlineVariant,
+            ...elevation(1, theme.colors.shadow),
+          },
+        ]}>
+        <View style={styles.itemRow}>
+          <View style={[styles.itemIconCircle, { backgroundColor: `${theme.colors.primary}14` }]}>
+            <Icon name="fingerprint" size={20} color={theme.colors.primary} />
+          </View>
+          <View style={styles.flex}>
+            <AppText weight="bold" size={14} color={theme.colors.textPrimary}>
+              Biometric App Shield
+            </AppText>
+            <AppText size={12} color={theme.colors.textSecondary}>
+              Require biometric / device lock for access
+            </AppText>
+          </View>
+          <Switch
+            value={biometricLock}
+            onValueChange={handleToggleBiometricLock}
+            thumbColor={biometricLock ? theme.colors.primary : '#ccc'}
+            trackColor={{ false: '#767577', true: `${theme.colors.primary}55` }}
+          />
+        </View>
+
+        <View style={[styles.infoRow, { marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.outlineVariant }]}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <AppText size={13} weight="bold" color={theme.colors.textPrimary}>
+              Air-Gapped Sovereign Storage
+            </AppText>
+            <AppText size={11} color={theme.colors.textSecondary}>
+              Zero analytics, encrypted platform keychain & 100% private local Room/AsyncStorage
+            </AppText>
+          </View>
+          <View style={[styles.sovereignBadge, { backgroundColor: 'rgba(16, 185, 129, 0.12)', borderColor: 'rgba(16, 185, 129, 0.25)', borderWidth: 1 }]}>
+            <View style={[styles.statusDot, { backgroundColor: '#10B981' }]} />
+            <AppText size={11} weight="bold" color="#10B981">
+              Encrypted
+            </AppText>
+          </View>
+        </View>
+      </View>
+
+      {/* 7. Application Details */}
       <View style={styles.sectionHeaderRow}>
         <Icon name="information-outline" size={16} color={theme.colors.textSecondary} />
         <AppText variant="label" weight="bold" color={theme.colors.textSecondary} style={styles.sectionHeaderText}>
@@ -763,6 +900,29 @@ export const ProfileScreen: React.FC = () => {
           <AppText size={13} weight="bold" color={theme.colors.textPrimary}>
             LocalMind v1.0.0 (Production)
           </AppText>
+        </View>
+
+        <View style={[styles.infoRow, { marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.outlineVariant }]}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <AppText size={13} weight="bold" color={theme.colors.textPrimary}>
+              Starting Tour & Onboarding
+            </AppText>
+            <AppText size={11} color={theme.colors.textSecondary}>
+              Re-explore private AI features & startup screens
+            </AppText>
+          </View>
+          <PressableComp
+            onPress={() => {
+              hapticFeedback.lightTick();
+              nav.navigate('Onboarding', { previewMode: true });
+            }}
+            style={[styles.smallActionBtn, { backgroundColor: theme.colors.surfaceContainerHigh, borderColor: theme.colors.outlineVariant }]}
+            accessibilityRole="button"
+            accessibilityLabel="Replay starting screens">
+            <AppText size={12} weight="bold" color={theme.colors.primary}>
+              View Tour
+            </AppText>
+          </PressableComp>
         </View>
 
       </View>
@@ -1072,6 +1232,14 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.full,
   },
+  sovereignBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+    gap: 4,
+  },
   statusDot: {
     width: 6,
     height: 6,
@@ -1203,6 +1371,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: spacing.md,
+  },
+  smallActionBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   logoutBtn: {
     flexDirection: 'row',

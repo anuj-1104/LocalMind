@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient, unwrap } from './client';
 import { openWorkspaceStream, type StreamListeners } from './sse';
 import { ENDPOINTS } from '../constants/endpoints';
+import { isNetworkError, isOfflineSession } from '../services/offlineFallback';
 import type { ApiResponse, DocumentInfo } from '../types/api';
 import type { WorkspaceInfo } from '../types/api-models';
 
@@ -26,6 +27,9 @@ export const WorkspaceApi = {
   },
 
   async getAll(): Promise<WorkspaceInfo[]> {
+    if (await isOfflineSession()) {
+      return this.loadWorkspaceCache();
+    }
     try {
       const res = await apiClient.get<ApiResponse<WorkspaceInfo[]>>(ENDPOINTS.workspaces.list);
       const data = unwrap(res);
@@ -53,16 +57,44 @@ export const WorkspaceApi = {
   },
 
   async create(name: string, description: string, documentIds: string[]): Promise<WorkspaceInfo> {
-    const res = await apiClient.post<ApiResponse<WorkspaceInfo>>(ENDPOINTS.workspaces.create, {
-      name,
-      description,
-      document_ids: documentIds,
-    });
-    const created = unwrap(res);
-    const current = await this.loadWorkspaceCache();
-    current.unshift(created);
-    await AsyncStorage.setItem(WS_CACHE_KEY, JSON.stringify(current)).catch(() => { });
-    return created;
+    const createOfflineWorkspace = async (): Promise<WorkspaceInfo> => {
+      const now = new Date().toISOString();
+      const created: WorkspaceInfo = {
+        id: `local_ws_${Date.now()}`,
+        name,
+        description,
+        user_id: 'offline_user_1',
+        document_ids: documentIds,
+        total_chunks: 0,
+        created_at: now,
+        updated_at: now,
+      };
+      const current = await this.loadWorkspaceCache();
+      current.unshift(created);
+      await AsyncStorage.setItem(WS_CACHE_KEY, JSON.stringify(current)).catch(() => { });
+      return created;
+    };
+
+    if (await isOfflineSession()) {
+      return createOfflineWorkspace();
+    }
+    try {
+      const res = await apiClient.post<ApiResponse<WorkspaceInfo>>(ENDPOINTS.workspaces.create, {
+        name,
+        description,
+        document_ids: documentIds,
+      });
+      const created = unwrap(res);
+      const current = await this.loadWorkspaceCache();
+      current.unshift(created);
+      await AsyncStorage.setItem(WS_CACHE_KEY, JSON.stringify(current)).catch(() => { });
+      return created;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return createOfflineWorkspace();
+      }
+      throw err;
+    }
   },
 
   async delete(id: string): Promise<void> {
@@ -173,13 +205,6 @@ export const WorkspaceApi = {
     const res = await apiClient.post<ApiResponse<any>>(
       ENDPOINTS.workspaces.quiz(workspaceId),
       payload,
-    );
-    return unwrap(res);
-  },
-
-  async getMindmap(workspaceId: string): Promise<any> {
-    const res = await apiClient.post<ApiResponse<any>>(
-      ENDPOINTS.workspaces.mindmap(workspaceId),
     );
     return unwrap(res);
   },

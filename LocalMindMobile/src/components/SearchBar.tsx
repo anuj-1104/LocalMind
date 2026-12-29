@@ -50,7 +50,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         },
         style,
       ]}>
-      <Icon name="search" size={18} color={theme.colors.textSecondary} />
+      <Icon name="magnify" size={18} color={theme.colors.textSecondary} />
       <TextInput
         testID={testID}
         value={value}
@@ -64,6 +64,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           },
         ]}
         returnKeyType="search"
+        onSubmitEditing={onSearch}
         autoCapitalize="none"
         autoCorrect={false}
       />

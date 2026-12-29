@@ -32,7 +32,7 @@ import { SearchApi } from '../api';
 import { toUserFacingError } from '../api/client';
 import { showToast } from '../services/notificationService';
 import { hapticFeedback } from '../services/hapticService';
-import { speakText, stopSpeaking } from '../services/tts';
+import { speakText, stopSpeaking, subscribeTtsState } from '../services/tts';
 import { useAppNavigation } from '../hooks/useAppNavigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/useTheme';
@@ -74,10 +74,16 @@ export const SearchScreen: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [speakingChunkId, setSpeakingChunkId] = useState<string | null>(null);
 
-  // Stop speaking when navigating away
+  // Keep speakingChunkId synchronized with TTS completion and stop on blur
   useFocusEffect(
     useCallback(() => {
+      const unsub = subscribeTtsState(state => {
+        if (!state.isSpeaking) {
+          setSpeakingChunkId(null);
+        }
+      });
       return () => {
+        unsub();
         stopSpeaking().catch(() => {});
         setSpeakingChunkId(null);
       };
@@ -338,6 +344,40 @@ export const SearchScreen: React.FC = () => {
               style={{ marginTop: 4, marginHorizontal: 24, lineHeight: 19 }}>
               Search across all indexed PDF research papers, technical notes, and transcripts using local neural embeddings.
             </AppText>
+
+            {/* Deep Research Studio Quick Bridge */}
+            <PressableScale
+              onPress={() => {
+                hapticFeedback.lightTick();
+                appNav.openResearch();
+              }}
+              style={[
+                styles.researchBridgeCard,
+                {
+                  backgroundColor: isDark ? 'rgba(56, 189, 248, 0.10)' : '#F0F9FF',
+                  borderColor: isDark ? 'rgba(56, 189, 248, 0.30)' : '#BAE6FD',
+                },
+              ]}>
+              <View style={[styles.researchBridgeIcon, { backgroundColor: isDark ? 'rgba(56, 189, 248, 0.20)' : '#E0F2FE' }]}>
+                <Icon name="brain" size={20} color={isDark ? '#38BDF8' : '#0284C7'} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <AppText weight="bold" size={13.5} color={theme.colors.textPrimary}>
+                    Deep AI Research Studio
+                  </AppText>
+                  <View style={[styles.studioTagPill, { backgroundColor: isDark ? 'rgba(56, 189, 248, 0.2)' : '#E0F2FE' }]}>
+                    <AppText size={9} weight="bold" color={isDark ? '#38BDF8' : '#0284C7'}>
+                      PRO LAB
+                    </AppText>
+                  </View>
+                </View>
+                <AppText size={11.5} color={theme.colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }}>
+                  Autonomous multi-step research & comprehensive reports
+                </AppText>
+              </View>
+              <Icon name="chevron-right" size={18} color={isDark ? '#38BDF8' : '#0284C7'} />
+            </PressableScale>
 
             {/* Quick Suggested Queries */}
             <View style={styles.suggestionsCard}>
@@ -728,5 +768,29 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     paddingHorizontal: 10,
     borderRadius: radius.sm,
+  },
+  researchBridgeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+    width: '100%',
+    gap: 10,
+  },
+  researchBridgeIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  studioTagPill: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: radius.full,
   },
 });

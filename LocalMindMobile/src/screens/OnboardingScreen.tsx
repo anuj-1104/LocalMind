@@ -4,14 +4,14 @@
  * - Rich hero card with glowing core squircle and floating status pills
  * - High-contrast modern typography & luminous pill badges
  * - Feature chip highlight pill tags for instant scannability
- * - Smooth expanding pagination pill indicators
+ * - Smooth expanding pagination pill indicators (interactive tap-to-switch)
  * - Dynamic LinearGradient action CTA button with tactile spring feedback
+ * - Backward navigation between slides to prevent accidental skipping
  * - Persists completion and cleanly routes forward
  */
 import React, { useRef, useState } from 'react';
 import {
   FlatList,
-  Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
   StyleSheet,
@@ -21,16 +21,18 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import { Screen } from '../components/Screen';
 import { AppText } from '../components/AppText';
+import { BrandEmblem } from '../components/BrandEmblem';
 import { Icon, type IconName } from '../components/Icon';
 import { PressableScale } from '../components/PressableScale';
 import { useTheme } from '../theme/useTheme';
 import { radius, spacing } from '../theme/spacing';
 import { useSettingsStore } from '../store/settingsStore';
 import { ErrorBoundary } from '../components/ui/ErrorBoundary';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { AuthStackParamList } from '../navigation/types';
 
-type Props = NativeStackScreenProps<AuthStackParamList, 'Onboarding'>;
+type Props = {
+  navigation: any;
+  route?: any;
+};
 
 interface Slide {
   id: string;
@@ -89,17 +91,26 @@ export const OnboardingScreen: React.FC<Props> = props => (
   </ErrorBoundary>
 );
 
-const OnboardingScreenInner: React.FC<Props> = ({ navigation }) => {
+const OnboardingScreenInner: React.FC<Props> = ({ navigation, route }) => {
   const { width, height } = useWindowDimensions();
   const theme = useTheme();
   const [currentIndex, setCurrentIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
   const setCompletedOnboarding = useSettingsStore(s => s.setCompletedOnboarding);
   const isCompact = height < 740;
+  const isPreview = Boolean(route?.params?.previewMode);
 
   const handleFinish = async () => {
+    if (isPreview) {
+      if (navigation.canGoBack?.()) {
+        navigation.goBack();
+      } else {
+        navigation.navigate('Profile');
+      }
+      return;
+    }
     await setCompletedOnboarding(true);
-    navigation.replace('Welcome');
+    navigation.navigate('Welcome');
   };
 
   const handleNext = () => {
@@ -107,6 +118,12 @@ const OnboardingScreenInner: React.FC<Props> = ({ navigation }) => {
       flatListRef.current?.scrollToIndex({ index: currentIndex + 1, animated: true });
     } else {
       handleFinish().catch(() => {});
+    }
+  };
+
+  const handlePrev = () => {
+    if (currentIndex > 0) {
+      flatListRef.current?.scrollToIndex({ index: currentIndex - 1, animated: true });
     }
   };
 
@@ -139,18 +156,40 @@ const OnboardingScreenInner: React.FC<Props> = ({ navigation }) => {
       {/* ── Top Bar with Logo & Skip Chip ── */}
       <View style={[styles.topBar, isCompact && styles.topBarCompact]}>
         <View style={styles.logoRow}>
-          <View
-            style={[
-              styles.logoBadge,
-              {
-                backgroundColor: theme.dark ? 'rgba(99, 102, 241, 0.16)' : '#EEF2FF',
-                borderColor: theme.dark ? 'rgba(142, 124, 255, 0.3)' : 'rgba(99, 102, 241, 0.22)',
-              },
-            ]}>
-            <Icon name="brain" size={20} color={theme.dark ? "#A5B4FC" : "#4F46E5"} />
-          </View>
+          {currentIndex > 0 ? (
+            <PressableScale
+              onPress={handlePrev}
+              style={[
+                styles.backBtn,
+                {
+                  backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
+                  borderColor: theme.dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Previous slide">
+              <Icon name="arrow-left" size={18} color={theme.colors.textPrimary} />
+            </PressableScale>
+          ) : (
+            <BrandEmblem size={28} />
+          )}
           <AppText weight="bold" size={17} color={theme.colors.textPrimary} style={styles.logoText}>
             LocalMind
+          </AppText>
+        </View>
+
+        {/* Step Indicator Badge */}
+        <View
+          style={[
+            styles.stepBadge,
+            {
+              backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.04)',
+              borderColor: theme.dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
+            },
+          ]}>
+          <View style={[styles.stepDot, { backgroundColor: activeSlide.accent }]} />
+          <AppText size={11} weight="bold" color={theme.colors.textSecondary}>
+            {`Step ${currentIndex + 1} of ${SLIDES.length}`}
           </AppText>
         </View>
 
@@ -171,11 +210,11 @@ const OnboardingScreenInner: React.FC<Props> = ({ navigation }) => {
             </AppText>
           </PressableScale>
         ) : (
-          <View style={{ width: 48 }} />
+          <View style={{ width: 52 }} />
         )}
       </View>
 
-      {/* ── Slides Carousel ── */}
+      {/* ── Slides Carousel with safe layout measurement ── */}
       <FlatList
         ref={flatListRef}
         data={SLIDES}
@@ -185,6 +224,17 @@ const OnboardingScreenInner: React.FC<Props> = ({ navigation }) => {
         showsHorizontalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}
+        getItemLayout={(_, index) => ({
+          length: width,
+          offset: width * index,
+          index,
+        })}
+        onScrollToIndexFailed={info => {
+          flatListRef.current?.scrollToOffset({
+            offset: info.index * width,
+            animated: true,
+          });
+        }}
         renderItem={({ item }) => (
           <View
             style={[
@@ -344,25 +394,32 @@ const OnboardingScreenInner: React.FC<Props> = ({ navigation }) => {
 
       {/* ── Bottom Controls ── */}
       <View style={[styles.bottomBar, isCompact && styles.bottomBarCompact]}>
-        {/* Dynamic Expanding Pagination Dots */}
+        {/* Dynamic Expanding Pagination Dots with Direct Tap Navigation */}
         <View style={styles.dotsRow}>
           {SLIDES.map((slide, i) => {
             const isActive = i === currentIndex;
             return (
-              <View
+              <PressableScale
                 key={slide.id}
-                style={[
-                  styles.dot,
-                  {
-                    backgroundColor: isActive
-                      ? activeSlide.accent
-                      : theme.dark
-                        ? 'rgba(255, 255, 255, 0.16)'
-                        : '#CBD5E1',
-                    width: isActive ? 26 : 8,
-                  },
-                ]}
-              />
+                onPress={() => {
+                  flatListRef.current?.scrollToIndex({ index: i, animated: true });
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Go to slide ${i + 1}`}>
+                <View
+                  style={[
+                    styles.dot,
+                    {
+                      backgroundColor: isActive
+                        ? activeSlide.accent
+                        : theme.dark
+                          ? 'rgba(255, 255, 255, 0.16)'
+                          : '#CBD5E1',
+                      width: isActive ? 28 : 8,
+                    },
+                  ]}
+                />
+              </PressableScale>
             );
           })}
         </View>
@@ -372,14 +429,24 @@ const OnboardingScreenInner: React.FC<Props> = ({ navigation }) => {
           onPress={handleNext}
           containerStyle={styles.actionBtnWrapper}
           accessibilityRole="button"
-          accessibilityLabel={currentIndex === SLIDES.length - 1 ? 'Get Started' : 'Next slide'}>
+          accessibilityLabel={
+            currentIndex === SLIDES.length - 1
+              ? isPreview
+                ? 'Finish tour'
+                : 'Get Started'
+              : 'Next slide'
+          }>
           <LinearGradient
             colors={activeSlide.gradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={[styles.actionBtn, isCompact && styles.actionBtnCompact]}>
             <AppText size={isCompact ? 14 : 15} weight="bold" color="#FFFFFF" style={styles.btnText}>
-              {currentIndex === SLIDES.length - 1 ? 'Get Started' : 'Continue'}
+              {currentIndex === SLIDES.length - 1
+                ? isPreview
+                  ? 'Done'
+                  : 'Get Started'
+                : 'Continue'}
             </AppText>
             <View style={styles.arrowCircle}>
               <Icon
@@ -435,7 +502,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  logoBadge: {
+  backBtn: {
     width: 32,
     height: 32,
     borderRadius: 10,
@@ -444,9 +511,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 10,
   },
-  logoIcon: {
-    width: 18,
-    height: 18,
+  stepBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  stepDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 6,
+  },
+  logoBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
   },
   logoText: {
     letterSpacing: -0.4,
@@ -622,7 +708,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
-    gap: 6,
+    gap: 8,
   },
   dot: {
     height: 7,

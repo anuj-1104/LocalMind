@@ -122,8 +122,10 @@ export const SecureStorage = {
 
   async saveServerUrl(url: string): Promise<void> {
     let normalized = url.trim();
+    if (!normalized) return;
     if (!normalized.endsWith('/')) {normalized += '/';}
     await AsyncStorage.setItem(STORAGE_KEYS.serverUrl, normalized);
+    await this.addServerUrlToHistory(normalized);
   },
 
   async setServerUrl(url: string): Promise<void> {
@@ -132,6 +134,31 @@ export const SecureStorage = {
 
   async getServerUrl(): Promise<string> {
     return (await AsyncStorage.getItem(STORAGE_KEYS.serverUrl)) ?? '';
+  },
+
+  async getServerUrlHistory(): Promise<string[]> {
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_KEYS.serverUrlHistory);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((item): item is string => typeof item === 'string' && item.startsWith('http'));
+    } catch {
+      return [];
+    }
+  },
+
+  async addServerUrlToHistory(url: string): Promise<void> {
+    let normalized = url.trim();
+    if (!normalized || !normalized.startsWith('http')) return;
+    if (!normalized.endsWith('/')) {normalized += '/';}
+    try {
+      const existing = await this.getServerUrlHistory();
+      const updated = [normalized, ...existing.filter(u => u !== normalized)].slice(0, 5);
+      await AsyncStorage.setItem(STORAGE_KEYS.serverUrlHistory, JSON.stringify(updated));
+    } catch {
+      // History caching is best-effort
+    }
   },
 
   async getCurrentUserId(): Promise<number> {

@@ -156,7 +156,7 @@ describe('AI Response Generation and Stop Generation Workflow', () => {
     expect(getRightActionButton()).toBe('SEND');
 
     // Requirement 7: User can send another message
-    const sendNewMessage = (newText: string) => {
+    const sendNewMessage = (_newText: string) => {
       if (streamState === 'generating') return false;
       isStopped = false;
       streamState = 'generating';

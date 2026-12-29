@@ -5,10 +5,11 @@
  * Fortified with ErrorBoundary and useNewDesign support.
  */
 import React, { useMemo, useState } from 'react';
-import { FlatList, Platform, StyleSheet, View } from 'react-native';
+import { FlatList, Modal, Platform, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen } from '../components/Screen';
 import { AppText } from '../components/AppText';
+import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
 import { ConfirmDialog } from '../components/Misc';
 import { ListSkeleton } from '../components/Loader';
@@ -18,13 +19,14 @@ import { ConversationApi } from '../api';
 import { DEFAULT_USER_ID } from '../constants/storage';
 import { useAppNavigation } from '../hooks/useAppNavigation';
 import { useTheme } from '../theme/useTheme';
-import { radius, spacing } from '../theme/spacing';
+import { elevation, radius, spacing } from '../theme/spacing';
 import { formatRelativeTime } from '../utils/format';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ConversationEntity } from '../types/entities';
 import * as UI from '../components/ui';
 import { useSettingsStore } from '../store/settingsStore';
 import { hapticFeedback } from '../services/hapticService';
+import { showToast } from '../services/notificationService';
 
 const ChatsScreenContent: React.FC = () => {
   const theme = useTheme();
@@ -37,15 +39,67 @@ const ChatsScreenContent: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [pendingDelete, setPendingDelete] = useState<ConversationEntity | null>(null);
   const [actionTarget, setActionTarget] = useState<ConversationEntity | null>(null);
+  const [renameTarget, setRenameTarget] = useState<ConversationEntity | null>(null);
+  const [renameInput, setRenameInput] = useState('');
 
   useFocusEffect(
     React.useCallback(() => {
+      let isMounted = true;
       void ConversationRepository.getAllNonWorkspace(DEFAULT_USER_ID).then(rows => {
-        setConversations(rows ?? []);
-        setLoading(false);
+        if (isMounted) {
+          setConversations(rows ?? []);
+          setLoading(false);
+        }
       });
+      return () => {
+        isMounted = false;
+      };
     }, []),
   );
+
+  const handleExportChat = async (conv: ConversationEntity) => {
+    setActionTarget(null);
+    hapticFeedback.lightTick();
+    try {
+      const messages = await ChatRepository.getAllMessages(conv.id, DEFAULT_USER_ID);
+      const title = conv.title || conv.lastMessage || 'LocalMind AI Chat';
+      const formattedDate = new Date(conv.timestamp || Date.now()).toLocaleDateString();
+
+      let markdown = `# ${title}\n*Exported from LocalMind Sovereign AI on ${new Date().toLocaleString()} (Session: ${formattedDate})*\n\n---\n\n`;
+      if (messages.length === 0) {
+        markdown += '*(No recorded messages in this session)*\n';
+      } else {
+        messages.forEach(m => {
+          const role = m.isUser ? '👤 User' : '🤖 LocalMind AI';
+          const time = new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          markdown += `### ${role} (${time})\n\n${m.message.trim()}\n\n---\n\n`;
+        });
+      }
+
+      await Share.share({
+        title: `Transcript: ${title}`,
+        message: markdown,
+      });
+    } catch {
+      // safe fallback
+    }
+  };
+
+  const handleStartRename = (conv: ConversationEntity) => {
+    setActionTarget(null);
+    setRenameTarget(conv);
+    setRenameInput(conv.title || '');
+  };
+
+  const handleSaveRename = async () => {
+    if (!renameTarget || !renameInput.trim()) return;
+    const updated: ConversationEntity = { ...renameTarget, title: renameInput.trim() };
+    await ConversationRepository.update(updated);
+    setConversations(prev => prev.map(c => (c.id === renameTarget.id ? updated : c)));
+    setRenameTarget(null);
+    hapticFeedback.lightTick();
+    showToast('Conversation renamed.');
+  };
 
   const filtered = useMemo(() => {
     if (!query.trim()) return conversations;
@@ -77,7 +131,7 @@ const ChatsScreenContent: React.FC = () => {
   };
 
   return (
-    <Screen contentContainerStyle={styles.container}>
+    <Screen edges={['bottom']} contentContainerStyle={styles.container}>
       {/* Modern Header Row */}
       <View style={styles.headerRow}>
         <View style={{ flex: 1 }}>
@@ -159,71 +213,78 @@ const ChatsScreenContent: React.FC = () => {
               const initial = (item.title || item.lastMessage || 'C').charAt(0).toUpperCase();
 
               return (
-                <UI.PressableScale
-                  onPress={() => {
-                    hapticFeedback.lightTick();
-                    appNav.openChat(undefined, undefined, item.id);
-                  }}
-                  onLongPress={() => {
-                    hapticFeedback.longPress();
-                    setActionTarget(item);
-                  }}
-                  accessibilityLabel={`Chat: ${item.title || item.lastMessage} (long press for options)`}
-                  pressScale={0.98}
-                  style={[
-                    styles.card,
-                    {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
-                    },
-                    useNewDesign && {
-                      shadowColor: theme.colors.primary,
-                      shadowOpacity: theme.dark ? 0.08 : 0.04,
-                      shadowRadius: 6,
-                      elevation: 1,
-                    },
-                  ]}>
-                  <View style={styles.row}>
-                    <View
-                      style={[
-                        styles.icon,
-                        {
-                          backgroundColor: theme.dark ? 'rgba(133, 133, 255, 0.16)' : '#EEF2FF',
-                          borderColor: theme.dark ? 'rgba(133, 133, 255, 0.25)' : 'rgba(99, 102, 241, 0.15)',
-                          borderWidth: 1,
-                        },
-                      ]}>
-                      <AppText weight="bold" size={16} color={theme.colors.primary}>
-                        {initial}
-                      </AppText>
-                    </View>
-                    <View style={styles.body}>
-                      <AppText weight="bold" size={14.5} color={theme.colors.textPrimary} numberOfLines={1}>
-                        {item.title || item.lastMessage || 'Untitled Chat'}
-                      </AppText>
-                      {item.lastMessage ? (
-                        <AppText size={12.5} color={theme.colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }}>
-                          {item.lastMessage}
+                <UI.SwipeableRow
+                  key={item.id}
+                  onDelete={() => setPendingDelete(item)}
+                  deleteLabel="Delete"
+                  style={{ marginBottom: spacing.sm }}>
+                  <UI.PressableScale
+                    onPress={() => {
+                      hapticFeedback.lightTick();
+                      appNav.openChat(undefined, undefined, item.id);
+                    }}
+                    onLongPress={() => {
+                      hapticFeedback.longPress();
+                      setActionTarget(item);
+                    }}
+                    accessibilityLabel={`Chat: ${item.title || item.lastMessage} (long press for options)`}
+                    pressScale={0.98}
+                    style={[
+                      styles.card,
+                      {
+                        backgroundColor: theme.colors.surface,
+                        borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
+                        marginBottom: 0,
+                      },
+                      useNewDesign && {
+                        shadowColor: theme.colors.primary,
+                        shadowOpacity: theme.dark ? 0.08 : 0.04,
+                        shadowRadius: 6,
+                        elevation: 1,
+                      },
+                    ]}>
+                    <View style={styles.row}>
+                      <View
+                        style={[
+                          styles.icon,
+                          {
+                            backgroundColor: theme.dark ? 'rgba(133, 133, 255, 0.16)' : '#EEF2FF',
+                            borderColor: theme.dark ? 'rgba(133, 133, 255, 0.25)' : 'rgba(99, 102, 241, 0.15)',
+                            borderWidth: 1,
+                          },
+                        ]}>
+                        <AppText weight="bold" size={16} color={theme.colors.primary}>
+                          {initial}
                         </AppText>
-                      ) : null}
-                      <View style={styles.metaRow}>
-                        <Icon name="clock-outline" size={12} color={theme.colors.textTertiary} />
-                        <AppText size={11} color={theme.colors.textTertiary}>
-                          {formatRelativeTime(item.timestamp)}
-                        </AppText>
-                        {item.sessionId ? (
-                          <View style={styles.syncedBadge}>
-                            <View style={styles.syncedDot} />
-                            <AppText size={10} weight="bold" color="#10B981">
-                              synced
-                            </AppText>
-                          </View>
-                        ) : null}
                       </View>
+                      <View style={styles.body}>
+                        <AppText weight="bold" size={14.5} color={theme.colors.textPrimary} numberOfLines={1}>
+                          {item.title || item.lastMessage || 'Untitled Chat'}
+                        </AppText>
+                        {item.lastMessage ? (
+                          <AppText size={12.5} color={theme.colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }}>
+                            {item.lastMessage}
+                          </AppText>
+                        ) : null}
+                        <View style={styles.metaRow}>
+                          <Icon name="clock-outline" size={12} color={theme.colors.textTertiary} />
+                          <AppText size={11} color={theme.colors.textTertiary}>
+                            {formatRelativeTime(item.timestamp)}
+                          </AppText>
+                          {item.sessionId ? (
+                            <View style={styles.syncedBadge}>
+                              <View style={styles.syncedDot} />
+                              <AppText size={10} weight="bold" color="#10B981">
+                                synced
+                              </AppText>
+                            </View>
+                          ) : null}
+                        </View>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={theme.colors.textTertiary} />
                     </View>
-                    <Icon name="chevron-right" size={18} color={theme.colors.textTertiary} />
-                  </View>
-                </UI.PressableScale>
+                  </UI.PressableScale>
+                </UI.SwipeableRow>
               );
             }}
           />
@@ -255,6 +316,30 @@ const ChatsScreenContent: React.FC = () => {
             },
           },
           {
+            key: 'rename',
+            icon: 'pencil-outline',
+            iconColor: theme.colors.textPrimary,
+            iconBg: theme.colors.surfaceContainerHigh,
+            label: 'Rename Chat',
+            description: 'Edit conversation title',
+            onPress: () => {
+              const c = actionTarget;
+              if (c) handleStartRename(c);
+            },
+          },
+          {
+            key: 'export',
+            icon: 'share-variant-outline',
+            iconColor: theme.colors.primary,
+            iconBg: `${theme.colors.primary}18`,
+            label: 'Export / Share Transcript',
+            description: 'Share formatted Markdown transcript with other apps',
+            onPress: () => {
+              const c = actionTarget;
+              if (c) void handleExportChat(c);
+            },
+          },
+          {
             key: 'delete',
             icon: 'trash-can-outline',
             iconColor: theme.colors.error,
@@ -270,6 +355,64 @@ const ChatsScreenContent: React.FC = () => {
           },
         ]}
       />
+
+      {/* Rename Conversation Dialog */}
+      <Modal
+        visible={Boolean(renameTarget)}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setRenameTarget(null)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setRenameTarget(null)}>
+          <Pressable
+            style={[
+              styles.modalContent,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.outlineVariant,
+                ...elevation(3, theme.colors.shadow),
+              },
+            ]}
+            onPress={e => e.stopPropagation()}>
+            <AppText weight="bold" size={16} color={theme.colors.textPrimary}>
+              Rename Conversation
+            </AppText>
+            <AppText size={12.5} color={theme.colors.textSecondary} style={{ marginTop: 4, marginBottom: 14 }}>
+              Enter a custom title for this chat session:
+            </AppText>
+            <TextInput
+              style={[
+                styles.renameInput,
+                {
+                  color: theme.colors.textPrimary,
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outline,
+                },
+              ]}
+              value={renameInput}
+              onChangeText={setRenameInput}
+              placeholder="e.g. Quantum Computing Overview"
+              placeholderTextColor={theme.colors.textTertiary}
+              autoFocus
+              selectTextOnFocus
+              maxLength={80}
+            />
+            <View style={styles.modalActions}>
+              <Button
+                title="Cancel"
+                variant="tonal"
+                onPress={() => setRenameTarget(null)}
+                style={{ flex: 1, marginRight: 8 }}
+              />
+              <Button
+                title="Save"
+                variant="primary"
+                onPress={() => void handleSaveRename()}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <ConfirmDialog
         visible={!!pendingDelete}
@@ -319,4 +462,31 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   syncedBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, marginLeft: 2 },
   syncedDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#10B981' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    padding: spacing.lg,
+  },
+  renameInput: {
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    fontSize: 15,
+    marginBottom: spacing.lg,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
 });

@@ -71,8 +71,8 @@ export const Button: React.FC<ButtonProps> = ({
     },
     outlined: {
       bg: 'transparent',
-      text: dark ? '#818CF8' : colors.primary,
-      border: dark ? 'rgba(99, 102, 241, 0.4)' : colors.primary,
+      text: dark ? '#A5B4FC' : colors.primary,
+      border: dark ? 'rgba(165, 180, 252, 0.45)' : colors.primary,
       borderWidth: 1.5,
     },
     ghost: {
@@ -83,7 +83,7 @@ export const Button: React.FC<ButtonProps> = ({
     },
     text: {
       bg: 'transparent',
-      text: dark ? '#818CF8' : colors.primary,
+      text: dark ? '#A5B4FC' : colors.primary,
       border: 'transparent',
       borderWidth: 0,
     },
@@ -94,9 +94,9 @@ export const Button: React.FC<ButtonProps> = ({
       borderWidth: 0,
     },
     tonal: {
-      bg: dark ? 'rgba(99, 102, 241, 0.16)' : '#EEF2FF',
-      text: dark ? '#A5B4FC' : colors.primary,
-      border: dark ? 'rgba(99, 102, 241, 0.25)' : 'rgba(79, 70, 229, 0.15)',
+      bg: dark ? 'rgba(99, 102, 241, 0.22)' : '#EEF2FF',
+      text: dark ? '#C7D2FE' : colors.primary,
+      border: dark ? 'rgba(129, 140, 248, 0.35)' : 'rgba(79, 70, 229, 0.18)',
       borderWidth: 1,
     },
     glass: {
@@ -110,21 +110,24 @@ export const Button: React.FC<ButtonProps> = ({
   // Size Styling
   const sizeConfig = {
     sm: {
-      height: 38,
+      minHeight: 38,
+      paddingVertical: 8,
       paddingHorizontal: spacing.md,
       fontSize: 13,
       iconSize: 15,
       radius: radius.md,
     },
     md: {
-      height: 48,
+      minHeight: 48,
+      paddingVertical: 11,
       paddingHorizontal: spacing.lg,
       fontSize: 15,
       iconSize: 18,
       radius: radius.lg,
     },
     lg: {
-      height: 54,
+      minHeight: 54,
+      paddingVertical: 13,
       paddingHorizontal: spacing['2xl'],
       fontSize: 16.5,
       iconSize: 20,
@@ -137,14 +140,16 @@ export const Button: React.FC<ButtonProps> = ({
     borderColor: variantStyles.border,
     borderWidth: variantStyles.borderWidth,
     borderRadius: sizeConfig.radius,
-    minHeight: sizeConfig.height,
+    borderCurve: 'continuous',
+    minHeight: sizeConfig.minHeight,
+    paddingVertical: sizeConfig.paddingVertical,
     paddingHorizontal: sizeConfig.paddingHorizontal,
     opacity: isDisabled ? 0.55 : 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     width: fullWidth ? '100%' : undefined,
-    alignSelf: fullWidth ? 'stretch' : 'flex-start',
+    alignSelf: fullWidth ? 'stretch' : 'auto',
   };
 
   const renderContent = () => {

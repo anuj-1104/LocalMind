@@ -104,6 +104,12 @@ apiClient.interceptors.request.use(async config => {
 type RefreshOutcome = {token: string | null; fatal: boolean};
 
 let refreshing: Promise<RefreshOutcome> | null = null;
+let lastDiscoveryRetryAt = 0;
+const DISCOVERY_RETRY_COOLDOWN_MS = 15000;
+
+export function resetClientRecoveryForTests(): void {
+  lastDiscoveryRetryAt = 0;
+}
 
 /**
  * Single token refresh.
@@ -118,7 +124,7 @@ async function refreshTokens(): Promise<RefreshOutcome> {
   if (!refreshToken) {
     return {token: null, fatal: true};
   }
-  const serverUrl = useSettingsStore.getState().serverUrl;
+  const serverUrl = resolveEmulatorUrl(useSettingsStore.getState().serverUrl).replace(/\/+$/, '');
   try {
     const resp = await axios.post<ApiResponse<TokenResponse>>(
       `${serverUrl}${ENDPOINTS.auth.refresh}`,
@@ -141,7 +147,7 @@ apiClient.interceptors.response.use(
   response => response,
   async (error: AxiosError) => {
     const original = error.config as
-      | (InternalAxiosRequestConfig & {_retry?: boolean})
+      | (InternalAxiosRequestConfig & {_retry?: boolean; _discoveryRetry?: boolean})
       | undefined;
     if (!original) return Promise.reject(error);
 
@@ -167,7 +173,48 @@ apiClient.interceptors.response.use(
       if (fatal) {
         await useAuthStore.getState().logout();
       }
+      return Promise.reject(error);
     }
+
+    // Reactive LAN failover: if a live request fails due to unreachable host (DHCP IP shift / Wi-Fi reconnect),
+    // trigger throttled auto-discovery and retry once against the newly discovered host.
+    const isCancel =
+      axios.isCancel(error) ||
+      error.code === 'ERR_CANCELED' ||
+      Boolean(original.signal?.aborted);
+    const reqUrl = String(original.url || '');
+    if (!error.response && !isCancel && !original._discoveryRetry && !reqUrl.includes('api/health')) {
+      const currentToken = await SecureStorage.getAccessToken().catch(() => null);
+      if (currentToken?.startsWith('offline_') || currentToken === 'demo_token') {
+        return Promise.reject(error);
+      }
+      const now = Date.now();
+      if (now - lastDiscoveryRetryAt >= DISCOVERY_RETRY_COOLDOWN_MS) {
+        lastDiscoveryRetryAt = now;
+        const failedBase = resolveEmulatorUrl(
+          String(original.baseURL || useSettingsStore.getState().serverUrl || ''),
+        );
+        try {
+          const found = await useSettingsStore.getState().autoDiscoverServer();
+          if (found) {
+            const nextBase = resolveEmulatorUrl(useSettingsStore.getState().serverUrl);
+            if (nextBase && nextBase !== failedBase) {
+              original._discoveryRetry = true;
+              if (reqUrl.startsWith('http')) {
+                original.url = reqUrl.replace(/^https?:\/\/[^/]+\/?/i, nextBase);
+                original.baseURL = '';
+              } else {
+                original.baseURL = nextBase;
+              }
+              return apiClient(original);
+            }
+          }
+        } catch {
+          // Preserve original error when recovery does not find a new host
+        }
+      }
+    }
+
     return Promise.reject(error);
   },
 );

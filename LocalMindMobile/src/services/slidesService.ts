@@ -38,15 +38,25 @@ export function cleanSlideText(raw: any): string {
   if (raw === null || raw === undefined) return '';
   let str = String(raw).trim();
 
-  // 1. Remove markdown bold, italic, code markers: **text** -> text, *text* -> text, `text` -> text
+  // 1. Remove markdown emphasis markers without breaking snake_case filenames (e.g., os_memory_management.txt)
   str = str.replace(/\*\*(.*?)\*\*/g, '$1');
   str = str.replace(/__(.*?)__/g, '$1');
   str = str.replace(/\*(.*?)\*/g, '$1');
-  str = str.replace(/_(.*?)_/g, '$1');
+  str = str.replace(/(^|[\s(])_([^_\n]+?)_(?=[\s).,!?:;]|$)/g, '$1$2');
   str = str.replace(/`([^`]+)`/g, '$1');
 
-  // 2. Strip study prefixes like "Study Flashcards:", "Flashcards:", "Key takeaways from:"
-  str = str.replace(/^(?:study\s+flashcards?|flashcards?|quiz|key\s+takeaways?\s+from|summary\s+of)\s*[:\-]\s*/i, '').trim();
+  // 2. Strip repeated wrapper/study prefixes like "Introduction: Presentation:", "Study Flashcards:", "Overview:"
+  let strippedPrefix = true;
+  while (strippedPrefix) {
+    const next = str
+      .replace(
+        /^(?:introduction|presentation|study\s+flashcards?|flashcards?|quiz|key\s+takeaways?\s+from|summary\s+of|overview(?:\s+of)?)\s*[:\-]\s*/i,
+        '',
+      )
+      .trim();
+    strippedPrefix = next !== str;
+    str = next;
+  }
 
   // 3. Loop to repeatedly peel off label prefixes and bullets (models often nest them like `- "Key Point": ...`)
   let prev = '';
@@ -57,7 +67,7 @@ export function cleanSlideText(raw: any): string {
     // Strip enclosing/leading/trailing quotes
     str = str.replace(/^["'“”«»]+|["'“”«»]+$/g, '').trim();
     // Strip label prefixes like: Key Point(s):, Takeaway:, Title:, Subtitle:, Overview:, Notes:, Slide N:
-    str = str.replace(/^["'“”«»]*\s*(?:key\s*points?|key\s*point|takeaways?|speaker\s*notes?|title|subtitle|overview|insight|concept|slide\s*\d+)\s*["'“”«»]*\s*:\s*/i, '').trim();
+    str = str.replace(/^["'“”«»]*\s*(?:key\s*points?|key\s*point|takeaways?|speaker\s*notes?|title|subtitle|overview|insight|concept|slide\s*\d+|introduction|presentation)\s*["'“”«»]*\s*:\s*/i, '').trim();
     // Strip enclosing quotes again if prefix was quoted: e.g. "Key Point":
     str = str.replace(/^["'“”«»]+|["'“”«»]+$/g, '').trim();
   }
@@ -386,7 +396,7 @@ RULES:
     if (!Array.isArray(parsedSlides) || parsedSlides.length === 0) {
       parsedSlides = [
         {
-          title: `Introduction: ${cleanTitle}`,
+          title: cleanTitle,
           subtitle: 'Core Foundation & Overview',
           bulletPoints: [
             `Comprehensive synthesis derived from ${sourceType}: ${cleanTitle}.`,

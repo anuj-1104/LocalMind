@@ -7,6 +7,16 @@ import { ChunkRepository } from '../services/localDb';
 import { SecureStorage } from '../services/secureStorage';
 import { useSettingsStore } from '../store/settingsStore';
 import { showLocalNotification } from '../services/notificationService';
+import {
+  answerDocumentOffline,
+  compareDocumentsOffline,
+  deleteLocalDocument,
+  exportDocumentOffline,
+  extractEntitiesOffline,
+  extractTablesOffline,
+  getLocalDocuments,
+  isOfflineSession,
+} from '../services/offlineFallback';
 import type {
   ApiResponse,
   AskDocumentRequest,
@@ -29,8 +39,18 @@ export class UploadCancelledError extends Error {
 
 export const DocumentApi = {
   async getAll(): Promise<DocumentInfo[]> {
-    const res = await apiClient.get<ApiResponse<DocumentInfo[]>>(ENDPOINTS.documents.list);
-    return unwrap(res);
+    if (await isOfflineSession()) {
+      return getLocalDocuments();
+    }
+    try {
+      const res = await apiClient.get<ApiResponse<DocumentInfo[]>>(ENDPOINTS.documents.list);
+      return unwrap(res);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return getLocalDocuments();
+      }
+      throw err;
+    }
   },
 
   /**
@@ -199,51 +219,113 @@ export const DocumentApi = {
   },
 
   async askQuestion(id: string, question: string): Promise<AskDocumentResponse> {
+    if (await isOfflineSession()) {
+      return answerDocumentOffline(id, question);
+    }
     const req: AskDocumentRequest = {
       question,
       top_k: ANALYSIS.askTopK,
       similarity_threshold: ANALYSIS.askThreshold,
     };
-    const res = await apiClient.post<ApiResponse<AskDocumentResponse>>(
-      ENDPOINTS.documents.ask(id),
-      req,
-    );
-    return unwrap(res);
+    try {
+      const res = await apiClient.post<ApiResponse<AskDocumentResponse>>(
+        ENDPOINTS.documents.ask(id),
+        req,
+      );
+      return unwrap(res);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return answerDocumentOffline(id, question);
+      }
+      throw err;
+    }
   },
 
   async summarizeDocument(id: string): Promise<{ summary?: string; document_id?: string; [key: string]: any }> {
-    const res = await apiClient.post<ApiResponse<any>>(
-      ENDPOINTS.documents.summarize(id),
-      {},
-    );
-    return unwrap(res);
+    if (await isOfflineSession()) {
+      const ans = await answerDocumentOffline(id, 'Summarize key points and takeaways.');
+      return { summary: ans.answer, document_id: id };
+    }
+    try {
+      const res = await apiClient.post<ApiResponse<any>>(
+        ENDPOINTS.documents.summarize(id),
+        {},
+      );
+      return unwrap(res);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        const ans = await answerDocumentOffline(id, 'Summarize key points and takeaways.');
+        return { summary: ans.answer, document_id: id };
+      }
+      throw err;
+    }
   },
 
   async compare(documentIds: string[], topic: string): Promise<DocumentCompareResponse> {
-    const res = await apiClient.post<ApiResponse<DocumentCompareResponse>>(
-      ENDPOINTS.documents.compare,
-      { document_ids: documentIds, comparison_topic: topic },
-    );
-    return unwrap(res);
+    if (await isOfflineSession()) {
+      return compareDocumentsOffline(documentIds, topic);
+    }
+    try {
+      const res = await apiClient.post<ApiResponse<DocumentCompareResponse>>(
+        ENDPOINTS.documents.compare,
+        { document_ids: documentIds, comparison_topic: topic },
+      );
+      return unwrap(res);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return compareDocumentsOffline(documentIds, topic);
+      }
+      throw err;
+    }
   },
 
   async extractEntities(id: string): Promise<EntityExtractionResponse> {
-    const res = await apiClient.post<ApiResponse<EntityExtractionResponse>>(
-      ENDPOINTS.documents.extractEntities(id),
-    );
-    return unwrap(res);
+    if (await isOfflineSession()) {
+      return extractEntitiesOffline(id);
+    }
+    try {
+      const res = await apiClient.post<ApiResponse<EntityExtractionResponse>>(
+        ENDPOINTS.documents.extractEntities(id),
+      );
+      return unwrap(res);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return extractEntitiesOffline(id);
+      }
+      throw err;
+    }
   },
 
   async extractTables(id: string): Promise<TableExtractionResponse> {
-    const res = await apiClient.post<ApiResponse<TableExtractionResponse>>(
-      ENDPOINTS.documents.extractTables(id),
-    );
-    return unwrap(res);
+    if (await isOfflineSession()) {
+      return extractTablesOffline(id);
+    }
+    try {
+      const res = await apiClient.post<ApiResponse<TableExtractionResponse>>(
+        ENDPOINTS.documents.extractTables(id),
+      );
+      return unwrap(res);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return extractTablesOffline(id);
+      }
+      throw err;
+    }
   },
 
   async export(id: string): Promise<DocumentExportResponse> {
-    const res = await apiClient.get<ApiResponse<DocumentExportResponse>>(ENDPOINTS.documents.export(id));
-    return unwrap(res);
+    if (await isOfflineSession()) {
+      return exportDocumentOffline(id);
+    }
+    try {
+      const res = await apiClient.get<ApiResponse<DocumentExportResponse>>(ENDPOINTS.documents.export(id));
+      return unwrap(res);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return exportDocumentOffline(id);
+      }
+      throw err;
+    }
   },
 
   async getFlashcards(
@@ -271,9 +353,21 @@ export const DocumentApi = {
   },
 
   async delete(id: string): Promise<void> {
-    const res = await apiClient.delete<ApiResponse<Record<string, unknown>>>(
-      ENDPOINTS.documents.delete(id),
-    );
-    unwrap(res);
+    if (await isOfflineSession()) {
+      await deleteLocalDocument(id);
+      return;
+    }
+    try {
+      const res = await apiClient.delete<ApiResponse<Record<string, unknown>>>(
+        ENDPOINTS.documents.delete(id),
+      );
+      unwrap(res);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        await deleteLocalDocument(id);
+        return;
+      }
+      throw err;
+    }
   },
 };

@@ -10,7 +10,6 @@
 import React from 'react';
 import {
   StyleProp,
-  StyleSheet,
   View,
   ViewStyle,
 } from 'react-native';
@@ -49,16 +48,16 @@ export const Card: React.FC<CardProps> = ({
   const { colors, dark } = theme;
 
   const bg = {
-    surface: dark ? '#141724' : '#FFFFFF',
-    glass: dark ? 'rgba(22, 25, 38, 0.85)' : 'rgba(255, 255, 255, 0.92)',
-    subtle: dark ? '#0E1019' : '#F8FAFC',
-    elevated: dark ? '#1B1E2D' : '#FFFFFF',
+    surface: dark ? '#0F172A' : '#FFFFFF',
+    glass: dark ? 'rgba(30, 41, 59, 0.85)' : 'rgba(255, 255, 255, 0.92)',
+    subtle: dark ? '#0B0F19' : '#F8FAFC',
+    elevated: dark ? '#1E293B' : '#FFFFFF',
   }[variant];
 
   const borderColor = bordered
     ? dark
       ? 'rgba(255, 255, 255, 0.08)'
-      : 'rgba(15, 23, 42, 0.08)'
+      : 'rgba(0, 0, 0, 0.06)'
     : 'transparent';
 
   const shadow = elevated
@@ -70,6 +69,7 @@ export const Card: React.FC<CardProps> = ({
     borderColor,
     borderWidth: bordered ? 1 : 0,
     borderRadius: radius.xl,
+    borderCurve: 'continuous',
     padding: padding ? spacing.lg : 0,
     overflow: 'hidden',
   };

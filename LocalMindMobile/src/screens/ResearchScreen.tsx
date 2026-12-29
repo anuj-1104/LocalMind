@@ -39,7 +39,7 @@ import { useTheme } from '../theme/useTheme';
 import { radius, spacing, elevation } from '../theme/spacing';
 import { showToast } from '../services/notificationService';
 import { hapticFeedback } from '../services/hapticService';
-import { speakText, stopSpeaking } from '../services/tts';
+import { speakText, stopSpeaking, subscribeTtsState } from '../services/tts';
 import * as UI from '../components/ui';
 import { useSettingsStore } from '../store/settingsStore';
 import type { ResearchResponse, ResearchSource } from '../types/api-models';
@@ -129,7 +129,13 @@ export const ResearchScreen: React.FC = () => {
   // Stop TTS on screen unmount or navigation change
   useFocusEffect(
     useCallback(() => {
+      const unsub = subscribeTtsState(state => {
+        if (!state.isSpeaking) {
+          setIsSpeaking(false);
+        }
+      });
       return () => {
+        unsub();
         stopSpeaking().catch(() => {});
         setIsSpeaking(false);
       };
@@ -386,7 +392,7 @@ export const ResearchScreen: React.FC = () => {
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingBottom: Math.max(insets.bottom + 84, 110),
+            paddingBottom: !result && !loading ? 24 : Math.max(insets.bottom + 84, 110),
             maxWidth: isTablet ? 860 : undefined,
             alignSelf: isTablet ? 'center' : undefined,
             width: '100%',
@@ -648,36 +654,6 @@ export const ResearchScreen: React.FC = () => {
                 })}
               </View>
             </View>
-
-            {/* Error Message Alert */}
-            {error ? (
-              <View
-                style={[
-                  styles.errorBanner,
-                  {
-                    backgroundColor: theme.colors.errorContainer,
-                    borderColor: `${theme.colors.error}40`,
-                  },
-                ]}>
-                <Icon name="alert-circle-outline" size={18} color={theme.colors.error} />
-                <AppText size={13} color={theme.colors.onErrorContainer} style={{ flex: 1, marginLeft: 8 }}>
-                  {error}
-                </AppText>
-              </View>
-            ) : null}
-
-            {/* Start Research Button */}
-            <PressableScale
-              onPress={handleStartResearch}
-              style={[
-                styles.launchBtn,
-                { backgroundColor: theme.colors.primary, ...elevation(3, theme.colors.primary) },
-              ]}>
-              <Icon name="lightning-bolt" size={18} color="#FFFFFF" />
-              <AppText size={15} weight="bold" color="#FFFFFF" style={{ marginLeft: 6 }}>
-                Start Deep Research
-              </AppText>
-            </PressableScale>
           </View>
         ) : null}
 
@@ -1230,6 +1206,51 @@ export const ResearchScreen: React.FC = () => {
           </View>
         ) : null}
       </Screen>
+
+      {!result && !loading ? (
+        <View
+          style={[
+            styles.stickyFooter,
+            {
+              backgroundColor: theme.colors.surface,
+              borderTopColor: isDark ? 'rgba(255,255,255,0.08)' : theme.colors.divider,
+              paddingBottom: Math.max(insets.bottom, 12),
+            },
+          ]}>
+          <View style={styles.stickyFooterInner}>
+            {error ? (
+              <View
+                style={[
+                  styles.errorBanner,
+                  {
+                    backgroundColor: theme.colors.errorContainer,
+                    borderColor: `${theme.colors.error}40`,
+                    marginBottom: 8,
+                  },
+                ]}>
+                <Icon name="alert-circle-outline" size={18} color={theme.colors.error} />
+                <AppText size={13} color={theme.colors.onErrorContainer} style={{ flex: 1, marginLeft: 8 }}>
+                  {error}
+                </AppText>
+              </View>
+            ) : null}
+
+            <PressableScale
+              onPress={handleStartResearch}
+              accessibilityRole="button"
+              accessibilityLabel="Start Deep Research"
+              style={[
+                styles.launchBtn,
+                { backgroundColor: theme.colors.primary, ...elevation(3, theme.colors.primary) },
+              ]}>
+              <Icon name="lightning-bolt" size={18} color="#FFFFFF" />
+              <AppText size={15} weight="bold" color="#FFFFFF" style={{ marginLeft: 6 }}>
+                Start Deep Research
+              </AppText>
+            </PressableScale>
+          </View>
+        </View>
+      ) : null}
     </View>
     </UI.ErrorBoundary>
   );
@@ -1335,7 +1356,8 @@ const styles = StyleSheet.create({
   quickChip: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: radius.md,
+    borderRadius: 12,
+    borderCurve: 'continuous',
     borderWidth: 1,
   },
   depthList: { gap: 8 },
@@ -1345,6 +1367,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: 12,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
   },
   depthLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 10, marginRight: 8 },
   depthIconBox: {
@@ -1365,8 +1388,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 10,
-    borderRadius: radius.md,
+    borderRadius: 12,
+    borderCurve: 'continuous',
     borderWidth: 1,
+  },
+  stickyFooter: {
+    borderTopWidth: 1,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    width: '100%',
+  },
+  stickyFooterInner: {
+    width: '100%',
+    maxWidth: 860,
+    alignSelf: 'center',
   },
   launchBtn: {
     flexDirection: 'row',
@@ -1374,7 +1409,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 14,
     borderRadius: radius.lg,
-    marginTop: spacing.xs,
+    borderCurve: 'continuous',
   },
   loadingStage: {
     alignItems: 'center',

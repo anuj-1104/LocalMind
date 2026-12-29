@@ -13,9 +13,18 @@ import {
   FileRepository,
   UserRepository,
 } from '../services/localDb';
+import {useAuthStore} from '../store/authStore';
 
-export const useMe = () =>
-  useQuery({queryKey: queryKeys.me, queryFn: () => AuthApi.getMe()});
+export const useMe = () => {
+  const user = useAuthStore(s => s.user);
+  const isOffline = user?.id === 'offline_user_1';
+  return useQuery({
+    queryKey: queryKeys.me,
+    queryFn: () => AuthApi.getMe(),
+    enabled: !isOffline,
+    initialData: isOffline ? (user as any) : undefined,
+  });
+};
 
 /* --------------------- Conversations (local) ---------------------- */
 

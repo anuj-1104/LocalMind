@@ -4,11 +4,15 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
 
+  ActivityIndicator,
+
   FlatList,
 
   Keyboard,
 
   KeyboardAvoidingView,
+
+  Modal,
 
   NativeScrollEvent,
 
@@ -69,7 +73,6 @@ import { speechService } from '../services/speech';
 
 import { speakText, stopSpeaking } from '../services/tts';
 import * as UI from '../components/ui';
-import { useSettingsStore } from '../store/settingsStore';
 import { AudioChatModal } from '../components/AudioChatModal';
 import { radius } from '../theme/spacing';
 import { VoiceApi } from '../api';
@@ -78,6 +81,11 @@ import { useTheme } from '../theme/useTheme';
 
 import { hapticFeedback } from '../services/hapticService';
 
+import {
+  useDocuments,
+  useWorkspaceDocuments,
+  useAttachWorkspaceDocument,
+} from '../hooks/useAppData';
 import type { MainStackParamList } from '../navigation/MainStack';
 
 import type { ChatMessage, SourceItem, ConfidenceInfo } from '../types/events';
@@ -178,6 +186,50 @@ const WorkspaceChatScreenContent: React.FC = () => {
   const [showScrollBottom, setShowScrollBottom] = useState(false);
 
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+
+  const [showAttachSheet, setShowAttachSheet] = useState(false);
+
+  const [attachingDocId, setAttachingDocId] = useState<string | null>(null);
+
+  const { data: wsDocs, refetch: refetchWsDocs } = useWorkspaceDocuments(workspaceId);
+
+  const { data: allDocs, refetch: refetchAllDocs } = useDocuments();
+
+  const attachDocMutation = useAttachWorkspaceDocument();
+
+  const liveDocCount = Array.isArray(wsDocs) && wsDocs.length > 0 ? wsDocs.length : docCount;
+
+  const liveChunkCount =
+    Array.isArray(wsDocs) && wsDocs.length > 0
+      ? wsDocs.reduce((sum, d) => sum + (Number((d as any).total_chunks) || 0), 0) || chunkCount
+      : chunkCount;
+
+  const attachedDocIds = React.useMemo(() => {
+    const ids = new Set<string>();
+    (wsDocs ?? []).forEach(d => {
+      const id = d.document_id || d.id || (d as any)._id;
+      if (id) ids.add(String(id));
+    });
+    return ids;
+  }, [wsDocs]);
+
+  const handleAttachDoc = useCallback(
+    async (targetDocId: string, targetName: string) => {
+      if (!workspaceId || !targetDocId) return;
+      setAttachingDocId(targetDocId);
+      try {
+        await attachDocMutation.mutateAsync({ workspaceId, docId: targetDocId });
+        hapticFeedback.lightTick();
+        toast.success(`Attached "${targetName}"`);
+        void refetchWsDocs?.();
+      } catch (e) {
+        toast.error(toUserFacingError(e));
+      } finally {
+        setAttachingDocId(null);
+      }
+    },
+    [attachDocMutation, refetchWsDocs, toast, workspaceId],
+  );
 
   const convIdRef = useRef<number | null>(null);
 
@@ -601,35 +653,7 @@ const WorkspaceChatScreenContent: React.FC = () => {
 
       }
 
-      if (isMounted) {
-
-        setMessages(prev => {
-
-          if (prev.some(m => !m.isWelcome)) return prev;
-
-          return [
-
-            {
-
-              id: uid(),
-
-              message: `Ask anything about workspace "${name}".`,
-
-              isUser: false,
-
-              timestamp: Date.now(),
-
-              isLoading: false,
-
-              isWelcome: true,
-
-            },
-
-          ];
-
-        });
-
-      }
+      // Leave messages empty when no saved messages exist so ListEmptyComponent renders the guided workspace studio state.
 
     })();
 
@@ -1326,13 +1350,24 @@ const WorkspaceChatScreenContent: React.FC = () => {
 
   const renderEmptyState = useCallback(() => (
     <View style={styles.emptyContainer}>
-      <View style={[styles.emptyIconCircle, { backgroundColor: theme.dark ? 'rgba(133, 133, 255, 0.12)' : 'rgba(99, 102, 241, 0.10)' }]}>
+      <View style={[styles.emptyIconCircle, { backgroundColor: theme.dark ? 'rgba(99, 102, 241, 0.16)' : 'rgba(99, 102, 241, 0.10)' }]}>
         <Icon name="creation" size={32} color={theme.colors.primary} />
       </View>
 
-      <View style={[styles.emptyBadge, { backgroundColor: theme.dark ? 'rgba(133, 133, 255, 0.14)' : 'rgba(99, 102, 241, 0.12)', borderColor: theme.dark ? 'rgba(133, 133, 255, 0.3)' : 'rgba(99, 102, 241, 0.25)' }]}>
+      <View
+        style={[
+          styles.emptyBadge,
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            backgroundColor: theme.dark ? 'rgba(99, 102, 241, 0.16)' : 'rgba(99, 102, 241, 0.12)',
+            borderColor: theme.dark ? 'rgba(129, 140, 248, 0.35)' : 'rgba(99, 102, 241, 0.25)',
+          },
+        ]}>
+        <Icon name="creation" size={11} color={theme.colors.primary} />
         <AppText size={9.5} weight="bold" color={theme.colors.primary}>
-          ✦ NOTEBOOK STUDIO
+          NOTEBOOK STUDIO
         </AppText>
       </View>
 
@@ -1341,13 +1376,36 @@ const WorkspaceChatScreenContent: React.FC = () => {
       </AppText>
 
       <AppText size={12.5} color={theme.colors.textSecondary} align="center" style={{ marginTop: 4, maxWidth: 300 }}>
-        {docCount > 0
-          ? `Grounded across ${docCount} ${docCount === 1 ? 'source' : 'sources'} (${chunkCount} chunks) • Air-Gapped`
-          : 'Ready for private document Q&A, research synthesis, and study tools.'}
+        {liveDocCount > 0
+          ? `Grounded across ${liveDocCount} ${liveDocCount === 1 ? 'source' : 'sources'} (${liveChunkCount} ${liveChunkCount === 1 ? 'chunk' : 'chunks'})`
+          : 'No documents attached yet. Attach sources from your library to ground AI answers.'}
       </AppText>
+
+      {liveDocCount === 0 ? (
+        <PressableScale
+          onPress={() => {
+            hapticFeedback.lightTick();
+            void refetchAllDocs?.();
+            setShowAttachSheet(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Attach Documents"
+          style={[
+            styles.attachEmptyCta,
+            {
+              backgroundColor: theme.colors.primary,
+            },
+          ]}>
+          <Icon name="paperclip" size={16} color={theme.colors.onPrimary} />
+          <AppText size={13} weight="bold" color={theme.colors.onPrimary} style={{ marginLeft: 6 }}>
+            Attach Documents
+          </AppText>
+        </PressableScale>
+      ) : null}
 
       <View style={styles.promptGrid}>
         <PressableScale
+          containerStyle={styles.promptCardWrap}
           onPress={() => void send('Provide an in-depth analysis of the core concepts, topics, and structures across these documents.')}
           style={[
             styles.promptCard,
@@ -1363,6 +1421,7 @@ const WorkspaceChatScreenContent: React.FC = () => {
         </PressableScale>
 
         <PressableScale
+          containerStyle={styles.promptCardWrap}
           onPress={() => void send('Extract all key action items, tasks, and deadlines from these documents.')}
           style={[
             styles.promptCard,
@@ -1377,12 +1436,12 @@ const WorkspaceChatScreenContent: React.FC = () => {
           <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Tasks, goals & next steps</AppText>
         </PressableScale>
 
-        <Pressable
+        <PressableScale
+          containerStyle={styles.promptCardWrap}
           onPress={() => void send('What are the critical assumptions, core insights, and findings across these sources?')}
-          style={({ pressed }) => [
+          style={[
             styles.promptCard,
             { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-            pressed && { opacity: 0.8 },
           ]}>
           <View style={[styles.promptBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : '#F59E0B18' }]}>
             <Icon name="lightning-bolt" size={10} color="#F59E0B" />
@@ -1391,14 +1450,14 @@ const WorkspaceChatScreenContent: React.FC = () => {
           <Icon name="lightbulb-on-outline" size={20} color="#F59E0B" style={{ marginTop: 4 }} />
           <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Key Insights</AppText>
           <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Assumptions & findings</AppText>
-        </Pressable>
+        </PressableScale>
 
-        <Pressable
+        <PressableScale
+          containerStyle={styles.promptCardWrap}
           onPress={() => void send('Compare the different perspectives, viewpoints, and methodologies presented across these documents.')}
-          style={({ pressed }) => [
+          style={[
             styles.promptCard,
             { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-            pressed && { opacity: 0.8 },
           ]}>
           <View style={[styles.promptBadge, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.06)' : '#8B5CF618' }]}>
             <Icon name="lightning-bolt" size={10} color="#8B5CF6" />
@@ -1407,10 +1466,10 @@ const WorkspaceChatScreenContent: React.FC = () => {
           <Icon name="compare-horizontal" size={20} color="#8B5CF6" style={{ marginTop: 4 }} />
           <AppText size={13} weight="bold" style={{ marginTop: 6 }}>Compare Perspectives</AppText>
           <AppText size={11} color={theme.colors.textSecondary} style={{ marginTop: 2 }}>Contrast viewpoints & ideas</AppText>
-        </Pressable>
+        </PressableScale>
       </View>
     </View>
-  ), [name, docCount, chunkCount, theme, send, navigation, workspaceId]);
+  ), [name, liveDocCount, liveChunkCount, refetchAllDocs, theme, send]);
 
 
 
@@ -1565,11 +1624,21 @@ const WorkspaceChatScreenContent: React.FC = () => {
 
               </View>
 
-              <AppText size={11} color={theme.colors.textSecondary} numberOfLines={1}>
+              <Pressable
+                onPress={() => {
+                  hapticFeedback.lightTick();
+                  void refetchAllDocs?.();
+                  setShowAttachSheet(true);
+                }}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Manage attached workspace documents">
+                <AppText size={11} color={theme.colors.textSecondary} numberOfLines={1}>
 
-                {docCount} {docCount === 1 ? 'source' : 'sources'} • {chunkCount} chunks{!isCompact && ' • Grounded AI'}
+                  {liveDocCount} {liveDocCount === 1 ? 'source' : 'sources'} • {liveChunkCount} {liveChunkCount === 1 ? 'chunk' : 'chunks'}
 
-              </AppText>
+                </AppText>
+              </Pressable>
 
             </View>
 
@@ -1990,7 +2059,7 @@ const WorkspaceChatScreenContent: React.FC = () => {
 
         title={`AI Studio • ${name}`}
 
-        subtitle={`${docCount} source${docCount === 1 ? '' : 's'} grounded • Sovereign local AI`}
+        subtitle={`${liveDocCount} source${liveDocCount === 1 ? '' : 's'} grounded • Sovereign local AI`}
 
         headerIcon={{
 
@@ -2348,7 +2417,107 @@ const WorkspaceChatScreenContent: React.FC = () => {
 
       />
 
-          <AudioChatModal
+      <Modal
+        visible={showAttachSheet}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowAttachSheet(false)}>
+        <View style={styles.attachBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowAttachSheet(false)} />
+          <View
+            style={[
+              styles.attachSheet,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                paddingBottom: Math.max(bottom + 16, 24),
+              },
+            ]}>
+            <View style={styles.attachHandle} />
+            <View style={styles.attachSheetHeader}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="subtitle" weight="bold">
+                  Attach Documents
+                </AppText>
+                <AppText size={12} color={theme.colors.textSecondary} numberOfLines={1}>
+                  {name} • {liveDocCount} attached
+                </AppText>
+              </View>
+              <Pressable
+                onPress={() => setShowAttachSheet(false)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close attach documents"
+                style={[styles.attachCloseBtn, { backgroundColor: theme.colors.surfaceContainerHigh }]}>
+                <Icon name="close" size={18} color={theme.colors.textSecondary} />
+              </Pressable>
+            </View>
+
+            <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+              {(allDocs ?? []).length === 0 ? (
+                <View style={styles.attachEmptyBox}>
+                  <Icon name="file-upload-outline" size={32} color={theme.colors.textTertiary} />
+                  <AppText size={13} color={theme.colors.textSecondary} align="center" style={{ marginTop: 8 }}>
+                    No documents uploaded to your library yet.
+                  </AppText>
+                  <PressableScale
+                    onPress={() => {
+                      setShowAttachSheet(false);
+                      navigation.navigate('Files');
+                    }}
+                    style={[styles.attachEmptyCta, { backgroundColor: theme.colors.primary }]}>
+                    <Icon name="upload" size={15} color={theme.colors.onPrimary} />
+                    <AppText size={12.5} weight="bold" color={theme.colors.onPrimary} style={{ marginLeft: 6 }}>
+                      Upload in Documents
+                    </AppText>
+                  </PressableScale>
+                </View>
+              ) : (
+                (allDocs ?? []).map((doc: any) => {
+                  const id = String(doc.document_id || doc.id || doc._id || '');
+                  const title = doc.original_filename || doc.fileName || 'Document';
+                  const isAttached = attachedDocIds.has(id);
+                  const isBusy = attachingDocId === id;
+                  return (
+                    <PressableScale
+                      key={id || title}
+                      disabled={isAttached || Boolean(attachingDocId)}
+                      onPress={() => void handleAttachDoc(id, title)}
+                      style={[
+                        styles.attachDocRow,
+                        {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: isAttached ? theme.colors.success : theme.colors.border,
+                        },
+                      ]}>
+                      <Icon
+                        name="file-document-outline"
+                        size={19}
+                        color={isAttached ? theme.colors.success : theme.colors.primary}
+                      />
+                      <AppText size={13} weight="semibold" numberOfLines={1} style={{ flex: 1, marginHorizontal: 10 }}>
+                        {title}
+                      </AppText>
+                      {isBusy ? (
+                        <ActivityIndicator size="small" color={theme.colors.primary} />
+                      ) : (
+                        <AppText
+                          size={11.5}
+                          weight="bold"
+                          color={isAttached ? theme.colors.success : theme.colors.primary}>
+                          {isAttached ? 'Attached' : '+ Attach'}
+                        </AppText>
+                      )}
+                    </PressableScale>
+                  );
+                })
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <AudioChatModal
         visible={isVoiceAssistantOpen}
         onClose={() => setIsVoiceAssistantOpen(false)}
         title={name || 'LocalMind'}
@@ -2579,7 +2748,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
+    borderCurve: 'continuous',
     borderWidth: 1,
+  },
+  attachEmptyCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderCurve: 'continuous',
   },
   promptGrid: {
     flexDirection: 'row',
@@ -2589,10 +2769,14 @@ const styles = StyleSheet.create({
     width: '100%',
     justifyContent: 'space-between',
   },
-  promptCard: {
+  promptCardWrap: {
     width: '48%',
+  },
+  promptCard: {
+    width: '100%',
     padding: 12,
-    borderRadius: 14,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
   },
   promptBadge: {
@@ -2604,6 +2788,55 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     gap: 3,
     marginBottom: 4,
+  },
+  attachBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  attachSheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    padding: 20,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+  },
+  attachHandle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(148,163,184,0.4)',
+    marginBottom: 12,
+  },
+  attachSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  attachCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attachEmptyBox: {
+    alignItems: 'center',
+    paddingVertical: 24,
+  },
+  attachDocRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    marginBottom: 8,
   },
 });
 

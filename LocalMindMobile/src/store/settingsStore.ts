@@ -4,9 +4,10 @@
  */
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NativeModules, Platform } from 'react-native';
 import { DEFAULT_SERVER_URL } from '../config/env';
 import { SecureStorage } from '../services/secureStorage';
-import { resolveEmulatorUrl, isAndroidEmulator } from '../api/client';
+import { isAndroidEmulator, resolveEmulatorUrl } from '../api/client';
 import NetInfo from '@react-native-community/netinfo';
 
 const TTS_SETTINGS_KEY = '@localmind_tts_settings';
@@ -42,7 +43,7 @@ interface SettingsState {
   setUseNewDesign: (enabled: boolean) => Promise<void>;
 
   hydrate: () => Promise<void>;
-  probeServerConnection: (targetUrl?: string) => Promise<boolean>;
+  probeServerConnection: (targetUrl?: string, forceAutoDiscovery?: boolean) => Promise<boolean>;
   autoDiscoverServer: () => Promise<boolean>;
   setCompletedOnboarding: (completed: boolean) => Promise<void>;
   setServerUrl: (url: string) => Promise<void>;
@@ -52,111 +53,226 @@ interface SettingsState {
   setTtsPitch: (pitch: number) => Promise<void>;
 }
 
-function promiseAny<T>(promises: Promise<T>[]): Promise<T> {
-  return new Promise((resolve, reject) => {
-    if (!promises.length) {
-      reject(new Error('No promises provided'));
-      return;
+interface NativeNetworkInfo {
+  ips?: string[];
+  prefixes?: string[];
+  gateways?: string[];
+  broadcasts?: string[];
+}
+
+interface NativeServerDiscovery {
+  getNetworkInfo?: () => Promise<NativeNetworkInfo>;
+  discoverViaUdpBeacon?: (timeoutMs: number) => Promise<string[]>;
+}
+
+const PROBE_TIMEOUT_MS = 3500;
+const AUTO_DISCOVERY_COOLDOWN_MS = 8000;
+
+let activeProbePromise: Promise<boolean> | null = null;
+let activeProbeKey: string | null = null;
+let lastAutoDiscoveryAt = 0;
+
+export function resetDiscoveryStateForTests(): void {
+  activeProbePromise = null;
+  activeProbeKey = null;
+  lastAutoDiscoveryAt = 0;
+}
+
+export function normalizeServerUrl(url: string): string {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return '';
+  return trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
+}
+
+export function isLocalMindHealthPayload(payload: any): boolean {
+  if (!payload || typeof payload !== 'object') return false;
+  const data = payload.data && typeof payload.data === 'object' ? payload.data : payload;
+  if (data.service === 'localmind-ai') return true;
+  if (typeof data.engine === 'string' && data.engine.toLowerCase().includes('sqlite')) return true;
+  if (
+    payload.success === true &&
+    (data.status === 'healthy' || data.status === 'degraded') &&
+    ('ollama' in data || 'database' in data)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+interface ProbeWinner {
+  url: string;
+  latency: number;
+}
+
+async function probeCandidate(
+  url: string,
+  timeoutMs: number = PROBE_TIMEOUT_MS,
+  externalSignal?: AbortSignal,
+): Promise<ProbeWinner> {
+  const norm = normalizeServerUrl(url);
+  if (!norm) throw new Error('Invalid URL');
+  const resolved = resolveEmulatorUrl(norm);
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+  const onExternalAbort = () => controller?.abort();
+  if (externalSignal && controller) {
+    if (externalSignal.aborted) {
+      controller.abort();
+      throw new Error('Probe aborted');
     }
-    let rejectedCount = 0;
-    promises.forEach(p => {
-      Promise.resolve(p)
-        .then(resolve)
+    externalSignal.addEventListener('abort', onExternalAbort);
+  }
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const start = Date.now();
+  try {
+    const res = await fetch(`${resolved}api/health`, {
+      method: 'GET',
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const payload = await res.json().catch(() => null);
+    if (!isLocalMindHealthPayload(payload)) {
+      throw new Error('Non-LocalMind endpoint');
+    }
+    return { url: norm, latency: Math.max(1, Date.now() - start) };
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (externalSignal && controller) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+}
+
+async function probeFirstHealthy(candidates: string[], timeoutMs: number): Promise<ProbeWinner | null> {
+  const deduped = Array.from(new Set(candidates.map(normalizeServerUrl).filter(Boolean)));
+  if (!deduped.length) return null;
+
+  const sharedAbort = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+  return new Promise(resolve => {
+    let settled = false;
+    let remaining = deduped.length;
+
+    deduped.forEach(candidate => {
+      probeCandidate(candidate, timeoutMs, sharedAbort?.signal)
+        .then(winner => {
+          if (!settled) {
+            settled = true;
+            sharedAbort?.abort();
+            resolve(winner);
+          }
+        })
         .catch(() => {
-          rejectedCount++;
-          if (rejectedCount === promises.length) {
-            reject(new Error('All candidates failed'));
+          remaining -= 1;
+          if (!settled && remaining <= 0) {
+            settled = true;
+            resolve(null);
           }
         });
     });
   });
 }
 
-const PROBE_TIMEOUT_MS = 2200;
-
-async function probeCandidate(url: string, timeoutMs: number = PROBE_TIMEOUT_MS): Promise<{ url: string; latency: number }> {
-  const norm = url.endsWith('/') ? url : `${url}/`;
-  const resolved = resolveEmulatorUrl(norm);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const start = Date.now();
-  try {
-    const res = await fetch(`${resolved}api/health`, { method: 'GET', signal: controller.signal });
-    clearTimeout(timer);
-    if (res.ok) {
-      return { url: norm, latency: Date.now() - start };
-    }
-    throw new Error(`HTTP ${res.status}`);
-  } catch (err) {
-    clearTimeout(timer);
-    throw err;
-  }
+function getNativeDiscovery(): NativeServerDiscovery | undefined {
+  return (NativeModules as Record<string, any> | undefined)?.ServerDiscovery;
 }
 
-async function getAutoDiscoveryCandidates(currentUrl?: string): Promise<string[]> {
-  const candidates: string[] = [];
+async function collectStage0Candidates(currentUrl: string): Promise<string[]> {
+  const list: string[] = [];
   const add = (u?: string | null) => {
-    if (!u) return;
-    const clean = u.trim().endsWith('/') ? u.trim() : `${u.trim()}/`;
-    if (!candidates.includes(clean)) candidates.push(clean);
+    const norm = normalizeServerUrl(u || '');
+    if (norm && !list.includes(norm)) list.push(norm);
   };
 
-  // 1. Current URL and the app's local default candidates.
   add(currentUrl);
+  const history = await SecureStorage.getServerUrlHistory().catch(() => []);
+  history.forEach(add);
   add(DEFAULT_SERVER_URL);
 
-  // 2. Android emulator host aliases
-  if (isAndroidEmulator()) {
+  if (Platform.OS === 'android' && isAndroidEmulator()) {
     add('http://10.0.2.2:8000/');
-    add('http://127.0.0.1:8000/');
   }
-
-  // 3. Inspect active Wi-Fi interface for Gateway and Subnet IPs
-  try {
-    const net = await NetInfo.fetch();
-    if (net.isConnected && net.details) {
-      const details: any = net.details;
-      if (details.gateway) {
-        add(`http://${details.gateway}:8000/`);
-      }
-      if (details.ipAddress && typeof details.ipAddress === 'string') {
-        const lastDot = details.ipAddress.lastIndexOf('.');
-        if (lastDot > 0) {
-          const prefix = details.ipAddress.substring(0, lastDot + 1);
-          // Common host assignments on mobile hotspots and local routers
-          add(`http://${prefix}157:8000/`);
-          add(`http://${prefix}1:8000/`);
-          add(`http://${prefix}2:8000/`);
-          add(`http://${prefix}100:8000/`);
-          add(`http://${prefix}101:8000/`);
-          add(`http://${prefix}208:8000/`);
-          add(`http://${prefix}254:8000/`);
-        }
-      }
-    }
-  } catch {}
-
-  return candidates;
+  add('http://127.0.0.1:8000/');
+  add('http://localhost:8000/');
+  return list;
 }
 
-async function scanSubnetForServer(prefix: string, skipIps: string[]): Promise<{ url: string; latency: number } | null> {
-  const allIps: string[] = [];
-  for (let i = 1; i <= 254; i++) {
-    const testUrl = `http://${prefix}${i}:8000/`;
-    if (!skipIps.includes(testUrl)) {
-      allIps.push(testUrl);
-    }
+async function gatherSubnetHints(
+  alreadyTried: Set<string>,
+): Promise<{ prefixes: string[]; priorityUrls: string[] }> {
+  const prefixes: string[] = [];
+  const gateways: string[] = [];
+
+  const addPrefix = (p?: string | null) => {
+    const clean = (p || '').trim();
+    if (clean && !prefixes.includes(clean)) prefixes.push(clean);
+  };
+  const addPrefixFromIp = (ip?: string | null) => {
+    if (!ip || typeof ip !== 'string') return;
+    if (ip.startsWith('127.') || ip.startsWith('169.254.')) return;
+    const lastDot = ip.lastIndexOf('.');
+    if (lastDot > 0) addPrefix(ip.substring(0, lastDot + 1));
+  };
+  const addGateway = (gw?: string | null) => {
+    if (!gw || typeof gw !== 'string' || gw.startsWith('127.')) return;
+    if (!gateways.includes(gw)) gateways.push(gw);
+  };
+
+  const native = getNativeDiscovery();
+  const [nativeInfo, netInfo] = await Promise.all([
+    native?.getNetworkInfo?.().catch(() => null) ?? Promise.resolve(null),
+    NetInfo.fetch().catch(() => null),
+  ]);
+
+  if (nativeInfo) {
+    (nativeInfo.prefixes || []).forEach(addPrefix);
+    (nativeInfo.ips || []).forEach(addPrefixFromIp);
+    (nativeInfo.gateways || []).forEach(addGateway);
+  }
+  if (netInfo?.isConnected && netInfo.details) {
+    const details: any = netInfo.details;
+    addGateway(details.gateway);
+    addPrefixFromIp(details.ipAddress);
   }
 
-  const batchSize = 25;
+  const priorityUrls: string[] = [];
+  const pushUrl = (raw: string) => {
+    const norm = normalizeServerUrl(raw);
+    if (norm && !alreadyTried.has(norm) && !priorityUrls.includes(norm)) {
+      priorityUrls.push(norm);
+    }
+  };
+
+  gateways.forEach(gw => pushUrl(`http://${gw}:8000/`));
+  prefixes.slice(0, 2).forEach(prefix => {
+    [157, 1, 2, 100, 101, 10, 50, 208, 254].forEach(host => {
+      pushUrl(`http://${prefix}${host}:8000/`);
+    });
+  });
+
+  return { prefixes: prefixes.slice(0, 2), priorityUrls };
+}
+
+async function scanSubnetsForServer(
+  prefixes: string[],
+  alreadyTried: Set<string>,
+): Promise<ProbeWinner | null> {
+  if (!prefixes.length) return null;
+  const allIps: string[] = [];
+  prefixes.forEach(prefix => {
+    for (let i = 1; i <= 254; i++) {
+      const testUrl = `http://${prefix}${i}:8000/`;
+      if (!alreadyTried.has(testUrl)) {
+        allIps.push(testUrl);
+      }
+    }
+  });
+
+  const batchSize = 64;
   for (let i = 0; i < allIps.length; i += batchSize) {
     const batch = allIps.slice(i, i + batchSize);
-    try {
-      const winner = await promiseAny(batch.map(url => probeCandidate(url, 1200)));
-      if (winner) return winner;
-    } catch {
-      // no server in this batch
-    }
+    const winner = await probeFirstHealthy(batch, 750);
+    if (winner) return winner;
   }
   return null;
 }
@@ -178,7 +294,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   hydrate: async () => {
     try {
       const savedServer = await SecureStorage.getServerUrl();
-      const activeServer = savedServer || DEFAULT_SERVER_URL;
+      const activeServer = normalizeServerUrl(savedServer || DEFAULT_SERVER_URL);
       const rawTts = await AsyncStorage.getItem(TTS_SETTINGS_KEY);
       const rawOnboarding = await AsyncStorage.getItem(ONBOARDING_KEY);
       const rawHaptics = await AsyncStorage.getItem(HAPTICS_KEY);
@@ -205,124 +321,162 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   autoDiscoverServer: async () => {
-    return get().probeServerConnection();
+    return get().probeServerConnection(undefined, true);
   },
 
-  probeServerConnection: async (targetUrl?: string) => {
-    // 1. Direct explicit check if a targetUrl was explicitly provided
-    if (targetUrl) {
-      set({ connectionStatus: 'probing', connectionDetail: 'Testing connection...' });
-      try {
-        const result = await probeCandidate(targetUrl, 4000);
-        await SecureStorage.saveServerUrl(result.url);
-        set({
-          serverUrl: result.url,
-          connectionStatus: 'connected',
-          connectionDetail: `Connected (${result.latency}ms latency)`,
-          latencyMs: result.latency,
-        });
-        return true;
-      } catch (e: any) {
-        set({
-          connectionStatus: 'offline',
-          connectionDetail: e?.message || 'Server Offline',
-          latencyMs: null,
-        });
-        return false;
+  probeServerConnection: async (targetUrl?: string, forceAutoDiscovery: boolean = false) => {
+    const normalizedTarget = targetUrl ? normalizeServerUrl(targetUrl) : undefined;
+    const flightKey = normalizedTarget || (forceAutoDiscovery ? '__force__' : '__auto__');
+
+    // Coalesce concurrent probes on the same target / discovery pass (single-flight).
+    if (activeProbePromise && (!normalizedTarget || activeProbeKey === flightKey)) {
+      return activeProbePromise;
+    }
+
+    const now = Date.now();
+    if (
+      !normalizedTarget &&
+      !forceAutoDiscovery &&
+      get().connectionStatus === 'offline' &&
+      now - lastAutoDiscoveryAt < AUTO_DISCOVERY_COOLDOWN_MS
+    ) {
+      return false;
+    }
+
+    const run = async (): Promise<boolean> => {
+      if (!get().isHydrated) {
+        await get().hydrate();
       }
-    }
 
-    // 2. Intelligent Auto-Discovery Pipeline
-    set({ connectionStatus: 'probing', connectionDetail: 'Auto-connecting to server...' });
-    const currentUrl = get().serverUrl || DEFAULT_SERVER_URL;
-    const hasExplicitCustomServer = Boolean(get().serverUrl) && get().serverUrl !== DEFAULT_SERVER_URL;
-
-    // If the user has a custom backend URL, do not silently replace it with a
-    // different machine on the LAN.
-    if (hasExplicitCustomServer) {
-      try {
-        const direct = await probeCandidate(currentUrl, 4000);
-        set({
-          serverUrl: currentUrl,
-          connectionStatus: 'connected',
-          connectionDetail: `Connected (${direct.latency}ms latency)`,
-          latencyMs: direct.latency,
-        });
-        return true;
-      } catch {
-        set({
-          connectionStatus: 'offline',
-          connectionDetail: 'Custom server is unavailable. Check your backend URL.',
-          latencyMs: null,
-        });
-        return false;
-      }
-    }
-
-    // Step A: Fast check currentUrl (instant return if already connected)
-    try {
-      const direct = await probeCandidate(currentUrl, 1800);
-      set({
-        connectionStatus: 'connected',
-        connectionDetail: `Connected (${direct.latency}ms latency)`,
-        latencyMs: direct.latency,
-      });
-      return true;
-    } catch {
-      // Current URL unreachable, begin discovering
-    }
-
-    // Step B: Probe priority candidate addresses concurrently
-    const candidates = await getAutoDiscoveryCandidates(currentUrl);
-    const untried = candidates.filter(c => c !== currentUrl);
-
-    try {
-      const winner = await promiseAny(untried.map(c => probeCandidate(c, 2500)));
-      await SecureStorage.saveServerUrl(winner.url);
-      set({
-        serverUrl: winner.url,
-        connectionStatus: 'connected',
-        connectionDetail: `Auto-Connected to ${winner.url} (${winner.latency}ms)`,
-        latencyMs: winner.latency,
-      });
-      return true;
-    } catch {
-      // Priority candidates did not respond
-    }
-
-    // Step C: Wi-Fi subnet sweep
-    try {
-      const net = await NetInfo.fetch();
-      if (net.isConnected && net.details) {
-        const details: any = net.details;
-        if (details.ipAddress && typeof details.ipAddress === 'string') {
-          const lastDot = details.ipAddress.lastIndexOf('.');
-          if (lastDot > 0) {
-            const prefix = details.ipAddress.substring(0, lastDot + 1);
-            set({ connectionDetail: `Auto-scanning Wi-Fi subnet (${prefix}*)...` });
-            const subnetWinner = await scanSubnetForServer(prefix, candidates);
-            if (subnetWinner) {
-              await SecureStorage.saveServerUrl(subnetWinner.url);
-              set({
-                serverUrl: subnetWinner.url,
-                connectionStatus: 'connected',
-                connectionDetail: `Auto-Discovered: ${subnetWinner.url} (${subnetWinner.latency}ms)`,
-                latencyMs: subnetWinner.latency,
-              });
-              return true;
-            }
-          }
+      // 1. Direct explicit check if targetUrl was explicitly provided
+      if (normalizedTarget) {
+        set({ connectionStatus: 'probing', connectionDetail: 'Testing connection...' });
+        try {
+          const result = await probeCandidate(normalizedTarget, PROBE_TIMEOUT_MS);
+          await SecureStorage.saveServerUrl(result.url);
+          set({
+            serverUrl: result.url,
+            connectionStatus: 'connected',
+            connectionDetail: `Connected (${result.latency}ms latency)`,
+            latencyMs: result.latency,
+          });
+          return true;
+        } catch (e: any) {
+          set({
+            connectionStatus: 'offline',
+            connectionDetail: e?.message || 'Server Offline',
+            latencyMs: null,
+          });
+          return false;
         }
       }
-    } catch {}
 
-    // Step D: All discovery methods exhausted
-    set({
-      connectionStatus: 'offline',
-      connectionDetail: 'Server Offline — Check Wi-Fi connection',
-      latencyMs: null,
+      lastAutoDiscoveryAt = Date.now();
+      set({ connectionStatus: 'probing', connectionDetail: 'Auto-connecting to LocalMind server...' });
+
+      const currentUrl = normalizeServerUrl(get().serverUrl || DEFAULT_SERVER_URL);
+      const hasExplicitCustomServer = Boolean(currentUrl) && currentUrl !== normalizeServerUrl(DEFAULT_SERVER_URL);
+      const tried = new Set<string>();
+      const markConnected = async (winner: ProbeWinner, prefixLabel: string) => {
+        await SecureStorage.saveServerUrl(winner.url);
+        set({
+          serverUrl: winner.url,
+          connectionStatus: 'connected',
+          connectionDetail: `${prefixLabel} ${winner.url} (${winner.latency}ms)`,
+          latencyMs: winner.latency,
+        });
+      };
+
+      // Stage 0a: Fast verify currently configured URL first when custom
+      if (hasExplicitCustomServer && !forceAutoDiscovery) {
+        tried.add(currentUrl);
+        try {
+          const direct = await probeCandidate(currentUrl, 1200);
+          await markConnected(direct, 'Connected to');
+          return true;
+        } catch {
+          set({ connectionDetail: 'Saved server unreachable. Auto-detecting host...' });
+        }
+      }
+
+      // Kick off Stage 1 UDP beacon (1100ms) & subnet metadata in parallel with Stage 0b
+      const native = getNativeDiscovery();
+      const udpPromise: Promise<string[]> = native?.discoverViaUdpBeacon
+        ? native.discoverViaUdpBeacon(1100).catch(() => [])
+        : Promise.resolve([]);
+      const hintsPromise = gatherSubnetHints(tried).catch(() => ({
+        prefixes: [] as string[],
+        priorityUrls: [] as string[],
+      }));
+
+      // Stage 0b: Parallel fast verify across history, .env default, emulator & USB reverse
+      const stage0 = (await collectStage0Candidates(currentUrl)).filter(u => !tried.has(u));
+      stage0.forEach(u => tried.add(u));
+      const stage0Winner = await probeFirstHealthy(stage0, 1400);
+      if (stage0Winner) {
+        const label = stage0Winner.url === currentUrl ? 'Connected to' : 'Auto-Connected to';
+        await markConnected(stage0Winner, label);
+        return true;
+      }
+
+      // Stage 1: Native UDP LAN Broadcast Discovery (:8001) + LinkProperties Priority Hosts
+      if (native?.discoverViaUdpBeacon) {
+        set({ connectionDetail: 'Listening for LocalMind host beacon on Wi-Fi...' });
+      }
+      const [udpUrls, hints] = await Promise.all([udpPromise, hintsPromise]);
+      const freshUdpUrls = (udpUrls || [])
+        .map(normalizeServerUrl)
+        .filter(u => Boolean(u) && !tried.has(u));
+      if (freshUdpUrls.length) {
+        freshUdpUrls.forEach(u => tried.add(u));
+        const udpWinner = await probeFirstHealthy(freshUdpUrls, 1500);
+        if (udpWinner) {
+          await markConnected(udpWinner, 'Auto-Discovered');
+          return true;
+        }
+      }
+
+      // Stage 2: LinkProperties + NetInfo Multi-Subnet Priority & Early-Abort Sweep
+      const { prefixes, priorityUrls } = hints;
+      const freshPriorityUrls = priorityUrls.filter(u => !tried.has(u));
+      if (freshPriorityUrls.length) {
+        freshPriorityUrls.forEach(u => tried.add(u));
+        const prioWinner = await probeFirstHealthy(freshPriorityUrls, 1100);
+        if (prioWinner) {
+          await markConnected(prioWinner, 'Auto-Connected to');
+          return true;
+        }
+      }
+
+      if (prefixes.length) {
+        set({ connectionDetail: `Scanning Wi-Fi subnet (${prefixes[0]}*)...` });
+        const subnetWinner = await scanSubnetsForServer(prefixes, tried);
+        if (subnetWinner) {
+          await markConnected(subnetWinner, 'Auto-Discovered');
+          return true;
+        }
+      }
+
+      // Stage 3: Exhausted all methods — keep saved URL intact and guide user cleanly
+      set({
+        connectionStatus: 'offline',
+        connectionDetail: prefixes.length
+          ? 'No LocalMind host found on Wi-Fi — run allow_firewall.bat on PC or use USB reverse'
+          : 'Server Offline — connect to host Wi-Fi or run enable_usb_reverse.bat',
+        latencyMs: null,
+      });
+      return false;
+    };
+
+    activeProbeKey = flightKey;
+    const promise = run().finally(() => {
+      if (activeProbePromise === promise) {
+        activeProbePromise = null;
+        activeProbeKey = null;
+      }
     });
-    return false;
+    activeProbePromise = promise;
+    return promise;
   },
 
   setCompletedOnboarding: async completed => {

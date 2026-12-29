@@ -82,14 +82,39 @@ export const PressableScale: React.FC<PressableScaleProps> = ({
     pressed.value = 0;
   }, [pressed]);
 
-  const flatStyle = StyleSheet.flatten(style);
+  const flatStyle = StyleSheet.flatten(style) as ViewStyle | undefined;
   const layoutWrapperStyle: ViewStyle = {};
+  let pressableStyle = style;
   if (flatStyle) {
-    if (flatStyle.flex !== undefined) layoutWrapperStyle.flex = flatStyle.flex;
-    if (flatStyle.flexGrow !== undefined) layoutWrapperStyle.flexGrow = flatStyle.flexGrow;
-    if (flatStyle.flexShrink !== undefined) layoutWrapperStyle.flexShrink = flatStyle.flexShrink;
-    if (flatStyle.flexBasis !== undefined) layoutWrapperStyle.flexBasis = flatStyle.flexBasis;
-    if (flatStyle.alignSelf !== undefined) layoutWrapperStyle.alignSelf = flatStyle.alignSelf;
+    const {
+      flex,
+      flexGrow,
+      flexShrink,
+      flexBasis,
+      alignSelf,
+      margin,
+      marginTop,
+      marginBottom,
+      marginLeft,
+      marginRight,
+      marginHorizontal,
+      marginVertical,
+      ...restStyle
+    } = flatStyle;
+    if (flex !== undefined) layoutWrapperStyle.flex = flex;
+    if (flexGrow !== undefined) layoutWrapperStyle.flexGrow = flexGrow;
+    if (flexShrink !== undefined) layoutWrapperStyle.flexShrink = flexShrink;
+    if (flexBasis !== undefined) layoutWrapperStyle.flexBasis = flexBasis;
+    if (alignSelf !== undefined) layoutWrapperStyle.alignSelf = alignSelf;
+    if (flatStyle.minWidth !== undefined) layoutWrapperStyle.minWidth = flatStyle.minWidth;
+    if (margin !== undefined) layoutWrapperStyle.margin = margin;
+    if (marginTop !== undefined) layoutWrapperStyle.marginTop = marginTop;
+    if (marginBottom !== undefined) layoutWrapperStyle.marginBottom = marginBottom;
+    if (marginLeft !== undefined) layoutWrapperStyle.marginLeft = marginLeft;
+    if (marginRight !== undefined) layoutWrapperStyle.marginRight = marginRight;
+    if (marginHorizontal !== undefined) layoutWrapperStyle.marginHorizontal = marginHorizontal;
+    if (marginVertical !== undefined) layoutWrapperStyle.marginVertical = marginVertical;
+    pressableStyle = restStyle;
   }
 
   return (
@@ -110,7 +135,7 @@ export const PressableScale: React.FC<PressableScaleProps> = ({
         }
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
-        style={style}>
+        style={pressableStyle}>
         {children}
       </Pressable>
     </Animated.View>

@@ -187,7 +187,7 @@ export async function streamChat(
         try {
           const parsed = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
           const sources = parsed?.sources;
-          const confidence = parsed?.confidence;
+          const confidence = parsed?.confidence ?? parsed?.grounding_confidence;
           if (Array.isArray(sources)) {
             listeners.onSources?.(sources, confidence);
           }
@@ -218,7 +218,7 @@ export async function streamChat(
             listeners.onToken(parsed.text);
           }
           if (Array.isArray(parsed?.sources)) {
-            listeners.onSources?.(parsed.sources);
+            listeners.onSources?.(parsed.sources, parsed?.confidence ?? parsed?.grounding_confidence);
           }
         } catch {
           hasReceivedTokens = true;
@@ -373,7 +373,7 @@ export async function streamChat(
       try {
         const parsed = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
         const sources = parsed?.sources;
-        const confidence = parsed?.confidence;
+        const confidence = parsed?.confidence ?? parsed?.grounding_confidence;
         if (Array.isArray(sources)) {
           listeners.onSources?.(sources, confidence);
         }
@@ -422,7 +422,7 @@ export async function streamChat(
           listeners.onToken(parsed.text);
         }
         if (Array.isArray(parsed?.sources)) {
-          listeners.onSources?.(parsed.sources, parsed?.confidence);
+          listeners.onSources?.(parsed.sources, parsed?.confidence ?? parsed?.grounding_confidence);
         }
         if (parsed?.session_id) {
           listeners.onDone?.(parsed.session_id);

@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import type { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { AppText } from './AppText';
+import { BrandEmblem } from './BrandEmblem';
 import { Icon, type IconName } from './Icon';
 import { Avatar } from './Avatar';
 import { PressableScale } from './ui/PressableScale';
@@ -134,7 +135,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
     {
       id: 'tool_slides',
       label: 'AI Slides Deck',
-      subtitle: 'Presentation & synchronized narration',
+      subtitle: 'Slides & voice narration',
       icon: 'presentation-play',
       screen: 'Slides',
       params: {
@@ -149,7 +150,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
     {
       id: 'tool_flashcards',
       label: 'Study Flashcards & Quiz',
-      subtitle: 'Interactive recall, flip cards & test prep',
+      subtitle: 'Recall flip cards & quizzes',
       icon: 'cards-outline',
       screen: 'Slides',
       params: {
@@ -164,8 +165,8 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
     },
     {
       id: 'tool_voice',
-      label: 'Voice Notes & Dictation',
-      subtitle: 'Speech-to-text dictation & auto-recap',
+      label: 'Voice Assistant',
+      subtitle: 'Hands-free voice Q&A',
       icon: 'microphone',
       screen: 'VoiceNotes',
       badge: 'Audio AI',
@@ -175,7 +176,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
     {
       id: 'tool_research',
       label: 'Deep AI Research',
-      subtitle: 'Multi-perspective sovereign synthesis',
+      subtitle: 'Multi-source research lab',
       icon: 'text-search',
       screen: 'Research',
       badge: 'Local AI',
@@ -184,8 +185,8 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
     },
     {
       id: 'tool_search',
-      label: 'Universal Semantic Search',
-      subtitle: 'Vector retrieval across all notes',
+      label: 'Universal Search',
+      subtitle: 'Vector search across notes',
       icon: 'magnify',
       screen: 'Search',
       iconColor: '#6366F1',
@@ -311,7 +312,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
 
   const headerBg = useNewDesign
     ? isDark
-      ? '#10111A'
+      ? '#0F172A'
       : '#F8FAFC'
     : isDark
       ? theme.colors.surface
@@ -333,6 +334,12 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
           },
         ]}>
         <View style={styles.headerTopRow}>
+          <View style={styles.brandTitleRow}>
+            <BrandEmblem size={24} />
+            <AppText weight="bold" size={15} color={theme.colors.textPrimary}>
+              LocalMind
+            </AppText>
+          </View>
           <PressableScale
             onPress={() => props.navigation.closeDrawer()}
             hitSlop={10}
@@ -378,7 +385,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
         {/* Telemetry Pill */}
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel={`Connection status: ${isConnected ? 'Localmind Ready' : 'Air-Gapped Offline'}`}
+          accessibilityLabel={`Connection status: ${isConnected ? 'LocalMind Ready' : 'Air-Gapped Offline'}`}
           onPress={() => navigateTo('ServerConnection')}
           pressScale={0.98}
           style={[
@@ -403,7 +410,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
             ]}
           />
           <AppText size={11} weight="medium" style={styles.flex} numberOfLines={1}>
-            {isConnected ? 'Localmind • Ready' : 'Air-Gapped Offline Mode'}
+            {isConnected ? 'LocalMind • Ready' : 'Air-Gapped Offline Mode'}
           </AppText>
           <Icon name="chevron-right" size={14} color={theme.colors.textTertiary} />
         </PressableScale>
@@ -456,7 +463,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
           {
             backgroundColor: useNewDesign
               ? isDark
-                ? '#10111A'
+                ? '#0F172A'
                 : '#F8FAFC'
               : isDark
                 ? theme.colors.surface
@@ -498,7 +505,7 @@ export const CustomDrawerContent: React.FC<DrawerContentComponentProps> = props 
 
         <View style={styles.footerBrandRow}>
           <AppText size={11} weight="bold" color={theme.colors.textTertiary}>
-            Localmind • v1.0.0
+            LocalMind • v1.0.0
           </AppText>
           <AppText size={10} color={theme.colors.textTertiary}>
             100% Privacy-First
@@ -521,7 +528,12 @@ const styles = StyleSheet.create({
   headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  brandTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   closeBtn: {
     width: 32,
@@ -576,11 +588,12 @@ const styles = StyleSheet.create({
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 10,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     marginVertical: 1,
-    gap: 12,
+    gap: 10,
     overflow: 'hidden',
   },
   navIconBox: {

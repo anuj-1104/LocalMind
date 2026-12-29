@@ -3,6 +3,12 @@
  */
 import {apiClient} from './client';
 import {ENDPOINTS} from '../constants/endpoints';
+import {
+  isNetworkError,
+  isOfflineSession,
+  offlineDiagnostics,
+  offlineModels,
+} from '../services/offlineFallback';
 import type {ApiResponse} from '../types/api';
 import type {
   DiagnosticsResponse,
@@ -12,13 +18,23 @@ import type {
 
 export const MonitoringApi = {
   async getModels(): Promise<ModelManagementResponse> {
-    const res = await apiClient.get<ApiResponse<ModelManagementResponse>>(
-      ENDPOINTS.monitoring.models,
-    );
-    if (!res.data.success || !res.data.data) {
-      throw new Error(res.data.message || 'Failed to fetch models');
+    if (await isOfflineSession()) {
+      return offlineModels();
     }
-    return res.data.data;
+    try {
+      const res = await apiClient.get<ApiResponse<ModelManagementResponse>>(
+        ENDPOINTS.monitoring.models,
+      );
+      if (!res.data.success || !res.data.data) {
+        throw new Error(res.data.message || 'Failed to fetch models');
+      }
+      return res.data.data;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return offlineModels();
+      }
+      throw err;
+    }
   },
 
   async pullModel(modelName: string): Promise<Record<string, unknown>> {
@@ -37,23 +53,43 @@ export const MonitoringApi = {
 
 export const AdminApi = {
   async getDiagnostics(): Promise<DiagnosticsResponse> {
-    const res = await apiClient.get<ApiResponse<DiagnosticsResponse>>(
-      ENDPOINTS.admin.diagnostics,
-    );
-    if (!res.data.success || !res.data.data) {
-      throw new Error(res.data.message || 'Failed to fetch diagnostics');
+    if (await isOfflineSession()) {
+      return offlineDiagnostics();
     }
-    return res.data.data;
+    try {
+      const res = await apiClient.get<ApiResponse<DiagnosticsResponse>>(
+        ENDPOINTS.admin.diagnostics,
+      );
+      if (!res.data.success || !res.data.data) {
+        throw new Error(res.data.message || 'Failed to fetch diagnostics');
+      }
+      return res.data.data;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return offlineDiagnostics();
+      }
+      throw err;
+    }
   },
 
   async listSnapshots(): Promise<SnapshotInfo[]> {
-    const res = await apiClient.get<ApiResponse<SnapshotInfo[]>>(
-      ENDPOINTS.admin.snapshotList,
-    );
-    if (!res.data.success || !res.data.data) {
-      throw new Error(res.data.message || 'Failed to list snapshots');
+    if (await isOfflineSession()) {
+      return [];
     }
-    return res.data.data;
+    try {
+      const res = await apiClient.get<ApiResponse<SnapshotInfo[]>>(
+        ENDPOINTS.admin.snapshotList,
+      );
+      if (!res.data.success || !res.data.data) {
+        throw new Error(res.data.message || 'Failed to list snapshots');
+      }
+      return res.data.data;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        return [];
+      }
+      throw err;
+    }
   },
 
   async createSnapshot(): Promise<SnapshotInfo> {

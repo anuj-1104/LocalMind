@@ -82,7 +82,7 @@ function extractToken(rawPayload: string): {
       return {error: err};
     }
     if (Array.isArray(json?.sources)) {
-      return {sources: json.sources, confidence: json.confidence};
+      return {sources: json.sources, confidence: json.confidence ?? json.grounding_confidence};
     }
     const token =
       json?.text ?? json?.token ?? json?.content ?? json?.response ?? json?.answer ?? json?.delta ?? json?.chunk;
@@ -204,7 +204,7 @@ export async function openStream(
     try {
       const json = JSON.parse(payload.replace(/^data:\s*/, '').trim());
       if (Array.isArray(json?.sources)) {
-        listeners.onSources?.(json.sources, json.confidence);
+        listeners.onSources?.(json.sources, json.confidence ?? json.grounding_confidence);
       }
     } catch {}
   });

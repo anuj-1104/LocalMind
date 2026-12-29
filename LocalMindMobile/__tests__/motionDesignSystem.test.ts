@@ -1,5 +1,5 @@
 import { motion } from '../src/theme/motion';
-import { lightColors, darkColors, buildTheme, lightTheme, darkTheme } from '../src/theme';
+import { lightColors, darkColors, buildTheme } from '../src/theme';
 import { useSettingsStore } from '../src/store/settingsStore';
 
 describe('Phase 1: Design System & Motion Foundation', () => {

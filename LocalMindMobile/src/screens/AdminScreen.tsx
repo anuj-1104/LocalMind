@@ -23,6 +23,18 @@ import {useTheme} from '../theme/useTheme';
 import {spacing} from '../theme/spacing';
 import type {ModelInfo, SnapshotInfo, SubsystemDiagnostic} from '../types/api-models';
 
+function formatEngineTitle(name: string): string {
+  const lower = (name || '').toLowerCase();
+  if (lower.includes('qwen2.5')) {
+    const tag = name.split(':')[1];
+    return tag ? `Qwen 2.5 (${tag.toUpperCase()})` : 'Qwen 2.5 SLM';
+  }
+  if (lower.includes('llama')) {
+    return name.replace(':', ' (') + (name.includes(':') ? ')' : '');
+  }
+  return name || 'LocalMind Neural Engine';
+}
+
 export const AdminScreen: React.FC = () => {
   const navigation = useNavigation();
   const theme = useTheme();
@@ -153,20 +165,23 @@ export const AdminScreen: React.FC = () => {
               <View key={i} style={styles.metricRow}>
                 <View style={styles.flex}>
                   <AppText weight="bold" size={14}>
-                    {m.name.includes('qwen') ? 'LocalMind Core Neural SLM' : 'Sovereign Neural Engine'}
+                    {formatEngineTitle(m.name)}
                   </AppText>
                   <AppText size={11} color={theme.colors.textTertiary}>
                     {m.parameter_size} • {m.quantization_level} • {m.size_gb}GB
                   </AppText>
                 </View>
-                <ButtonComp
-                  title="Pull"
-                  variant="tonal"
-                  size="sm"
-                  fullWidth={false}
-                  onPress={() => void pullModel.mutateAsync(m.name)}
-                  loading={pullModel.isPending}
-                />
+                <View style={styles.engineActions}>
+                  <BadgeComp label="INSTALLED" tone="success" />
+                  <ButtonComp
+                    title="Update"
+                    variant="tonal"
+                    size="sm"
+                    fullWidth={false}
+                    onPress={() => void pullModel.mutateAsync(m.name)}
+                    loading={pullModel.isPending}
+                  />
+                </View>
               </View>
             ))
           ) : (
@@ -249,6 +264,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderBottomWidth: 0.5,
     borderBottomColor: 'rgba(150,150,150,0.15)',
+  },
+  engineActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginLeft: 8,
   },
   flex: {flex: 1},
 });

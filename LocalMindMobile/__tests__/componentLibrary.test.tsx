@@ -1,5 +1,5 @@
 import React from 'react';
-import { Animated } from 'react-native';
+import { Animated, Pressable } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import {
   PressableScale,
@@ -12,7 +12,11 @@ import {
   EmptyState,
   ErrorState,
   ErrorBoundary,
+  InteractiveTouch,
+  SwipeableRow,
+  AmbientBackground,
 } from '../src/components/ui';
+import { BrandEmblem } from '../src/components/BrandEmblem';
 import { AppText } from '../src/components/AppText';
 
 // Mock Reanimated
@@ -303,6 +307,124 @@ describe('Phase 2: UI Component Library Suite', () => {
       expect(jsonStr).toContain('Reload Screen');
 
       spy.mockRestore();
+    });
+  });
+
+  describe('BrandEmblem (Official Logo Component)', () => {
+    it('renders official brand emblem image cleanly without crashing', () => {
+      let tree: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(<BrandEmblem size={28} />);
+      });
+      const json = tree!.toJSON();
+      expect(json).toBeTruthy();
+    });
+
+    it('renders with brand title and subtitle when showText is true', () => {
+      let tree: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          <BrandEmblem size="lg" showText subtitle="Private • On-Device • Sovereign" glow />,
+        );
+      });
+      const jsonStr = JSON.stringify(tree!.toJSON());
+      expect(jsonStr).toContain('LocalMind');
+      expect(jsonStr).toContain('Private • On-Device • Sovereign');
+    });
+  });
+
+  describe('InteractiveTouch (Advanced Gesture Primitive)', () => {
+    it('renders children with accessibility props', () => {
+      const onPress = jest.fn();
+      let tree: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          <InteractiveTouch onPress={onPress} accessibilityLabel="Action Card">
+            <AppText>Interactive Card</AppText>
+          </InteractiveTouch>,
+        );
+      });
+      const jsonStr = JSON.stringify(tree!.toJSON());
+      expect(jsonStr).toContain('Interactive Card');
+      expect(jsonStr).toContain('Action Card');
+    });
+
+    it('triggers onPress on single tap when onDoublePress is supplied', () => {
+      const onPress = jest.fn();
+      const onDoublePress = jest.fn();
+      let tree: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          <InteractiveTouch onPress={onPress} onDoublePress={onDoublePress} testID="touch-target">
+            <AppText>Tap Target</AppText>
+          </InteractiveTouch>,
+        );
+      });
+
+      const pressable = tree!.root.findByType(Pressable);
+      act(() => {
+        pressable.props.onPress();
+        jest.advanceTimersByTime(300);
+      });
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(onDoublePress).not.toHaveBeenCalled();
+    });
+
+    it('triggers onDoublePress when tapped twice within the delay window', () => {
+      const onPress = jest.fn();
+      const onDoublePress = jest.fn();
+      let tree: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          <InteractiveTouch onPress={onPress} onDoublePress={onDoublePress} testID="touch-target" doublePressDelay={280}>
+            <AppText>Double Tap Target</AppText>
+          </InteractiveTouch>,
+        );
+      });
+
+      const pressable = tree!.root.findByType(Pressable);
+      act(() => {
+        pressable.props.onPress();
+        pressable.props.onPress();
+      });
+
+      expect(onDoublePress).toHaveBeenCalledTimes(1);
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(onPress).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('SwipeableRow (Gesture Action Tray)', () => {
+    it('renders children and action tray cleanly', () => {
+      const onDelete = jest.fn();
+      let tree: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          <SwipeableRow onDelete={onDelete} deleteLabel="Delete Chat">
+            <AppText>Conversation Item</AppText>
+          </SwipeableRow>,
+        );
+      });
+      const jsonStr = JSON.stringify(tree!.toJSON());
+      expect(jsonStr).toContain('Conversation Item');
+      expect(jsonStr).toContain('Delete Chat');
+    });
+  });
+
+  describe('AmbientBackground (Production Atmosphere)', () => {
+    it('renders ambient background with neural aurora gradient', () => {
+      let tree: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          <AmbientBackground showAurora>
+            <AppText>Home Content</AppText>
+          </AmbientBackground>,
+        );
+      });
+      const jsonStr = JSON.stringify(tree!.toJSON());
+      expect(jsonStr).toContain('Home Content');
     });
   });
 });

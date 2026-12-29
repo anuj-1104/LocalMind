@@ -55,7 +55,6 @@ import { pickDocuments, copyToUploads } from '../services/fileService';
 import { DocumentApi } from '../api';
 import { queryKeys } from '../constants/queryKeys';
 import * as UI from '../components/ui';
-import { useSettingsStore } from '../store/settingsStore';
 
 const WorkspacesScreenContent: React.FC = () => {
   const theme = useTheme();
@@ -503,7 +502,7 @@ const WorkspacesScreenContent: React.FC = () => {
                         <View style={styles.statsBadgeRow}>
                           <View style={[styles.statDot, { backgroundColor: docCount > 0 ? theme.colors.success : theme.colors.textTertiary }]} />
                           <AppText size={12.5} color={theme.colors.textSecondary} numberOfLines={1}>
-                            {docCount} {docCount === 1 ? 'source' : 'sources'} • {chunkCount} chunks
+                            {docCount} {docCount === 1 ? 'source' : 'sources'} • {chunkCount} {chunkCount === 1 ? 'chunk' : 'chunks'}
                           </AppText>
                         </View>
                       </View>
@@ -1032,7 +1031,8 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     flexDirection: 'row',
-    borderRadius: radius.lg,
+    borderRadius: 18,
+    borderCurve: 'continuous',
     borderWidth: 1,
     marginBottom: spacing.md,
     overflow: 'hidden',

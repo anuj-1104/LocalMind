@@ -1,6 +1,6 @@
 import React from 'react';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { createDrawerNavigator } from '@react-navigation/drawer';
+import { createDrawerNavigator, type DrawerContentComponentProps } from '@react-navigation/drawer';
 import { MainStackNavigator } from './MainStack';
 import { useTheme } from '../theme/useTheme';
 import { CustomDrawerContent } from '../components/CustomDrawerContent';
@@ -9,19 +9,27 @@ import type { MainDrawerParamList } from './types';
 
 const Drawer = createDrawerNavigator<MainDrawerParamList>();
 
+const renderDrawerContent = (props: DrawerContentComponentProps) => (
+  <CustomDrawerContent {...props} />
+);
+
+const renderHomeDrawerIcon = ({ color, size }: { color: string; size: number }) => (
+  <MaterialCommunityIcons name="home" size={size} color={color} />
+);
+
 export const MainDrawer: React.FC = () => {
   const theme = useTheme();
   const useNewDesign = useSettingsStore(s => s.useNewDesign);
 
   const drawerBg = useNewDesign
     ? theme.dark
-      ? '#0E0F18'
+      ? '#0B0F19'
       : '#FFFFFF'
     : theme.colors.surface;
 
   return (
     <Drawer.Navigator
-      drawerContent={props => <CustomDrawerContent {...props} />}
+      drawerContent={renderDrawerContent}
       screenOptions={{
         headerShown: false,
         swipeEnabled: true,
@@ -46,9 +54,9 @@ export const MainDrawer: React.FC = () => {
         name="MainStack"
         component={MainStackNavigator}
         options={{
-          title: 'Localmind',
+          title: 'LocalMind',
           headerShown: false,
-          drawerIcon: ({ color, size }) => <MaterialCommunityIcons name="home" size={size} color={color} />,
+          drawerIcon: renderHomeDrawerIcon,
         }}
       />
     </Drawer.Navigator>

@@ -75,63 +75,59 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           style={styles.quickChipsScroll}
           contentContainerStyle={styles.quickChipsBar}
           keyboardShouldPersistTaps="handled">
-          <Pressable
+          <PressableScale
             onPress={() => onSend('What are the critical takeaways and actionable next steps?')}
-            style={({ pressed }) => [
+            style={[
               styles.quickChip,
               {
-                backgroundColor: theme.dark ? '#18181B' : theme.colors.surfaceContainerHigh,
+                backgroundColor: theme.dark ? '#1E293B' : theme.colors.surfaceContainerHigh,
                 borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
               },
-              pressed && { opacity: 0.8 },
             ]}>
             <Icon name="check-decagram-outline" size={13} color="#10B981" />
-            <AppText size={12} weight="medium">💡 Key Takeaways</AppText>
-          </Pressable>
+            <AppText size={12} weight="medium">Key Takeaways</AppText>
+          </PressableScale>
 
           {onMakeSlides ? (
-            <Pressable
+            <PressableScale
               onPress={onMakeSlides}
-              style={({ pressed }) => [
+              style={[
                 styles.quickChip,
                 {
-                  backgroundColor: theme.dark ? '#18181B' : theme.colors.surfaceContainerHigh,
+                  backgroundColor: theme.dark ? '#1E293B' : theme.colors.surfaceContainerHigh,
                   borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
                 },
-                pressed && { opacity: 0.8 },
               ]}>
               <Icon name="presentation-play" size={13} color="#8B5CF6" />
-              <AppText size={12} weight="medium">📊 Make Slides</AppText>
-            </Pressable>
+              <AppText size={12} weight="medium">Make Slides</AppText>
+            </PressableScale>
           ) : null}
 
-          <Pressable
+          <PressableScale
             onPress={toggleListening}
-            style={({ pressed }) => [
+            style={[
               styles.quickChip,
               {
-                backgroundColor: theme.dark ? '#18181B' : theme.colors.surfaceContainerHigh,
+                backgroundColor: theme.dark ? '#1E293B' : theme.colors.surfaceContainerHigh,
                 borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
               },
-              pressed && { opacity: 0.8 },
             ]}>
             <Icon name="microphone" size={13} color="#0EA5A6" />
-            <AppText size={12} weight="medium">🎙️ Voice Mode</AppText>
-          </Pressable>
+            <AppText size={12} weight="medium">Voice Mode</AppText>
+          </PressableScale>
 
-          <Pressable
+          <PressableScale
             onPress={() => onSend('What are the next recommended questions or topics to explore?')}
-            style={({ pressed }) => [
+            style={[
               styles.quickChip,
               {
-                backgroundColor: theme.dark ? '#18181B' : theme.colors.surfaceContainerHigh,
+                backgroundColor: theme.dark ? '#1E293B' : theme.colors.surfaceContainerHigh,
                 borderColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.outlineVariant,
               },
-              pressed && { opacity: 0.8 },
             ]}>
             <Icon name="help-circle-outline" size={13} color="#F59E0B" />
-            <AppText size={12} weight="medium">❓ Next Questions</AppText>
-          </Pressable>
+            <AppText size={12} weight="medium">Next Questions</AppText>
+          </PressableScale>
         </ScrollView>
       ) : null}
 
@@ -170,7 +166,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               style={[
                 styles.attachedDocCard,
                 {
-                  backgroundColor: theme.dark ? '#181924' : theme.colors.surfaceContainerHigh,
+                  backgroundColor: theme.dark ? '#1E293B' : theme.colors.surfaceContainerHigh,
                   borderColor: theme.dark ? 'rgba(133, 133, 255, 0.35)' : `${theme.colors.primary}40`,
                 },
               ]}>
@@ -255,11 +251,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             <TextInput
               value={input}
               onChangeText={setInput}
-              placeholder={
-                attachedDoc
-                  ? 'Ask anything...'
-                  : 'Message LocalMind...'
-              }
+              placeholder="Ask anything..."
               placeholderTextColor={theme.colors.textTertiary}
               multiline
               maxLength={2000}
@@ -376,7 +368,8 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingVertical: 5,
     paddingHorizontal: 10,
-    borderRadius: radius.full,
+    borderRadius: 12,
+    borderCurve: 'continuous',
     borderWidth: 1,
   },
   listeningBar: {
@@ -403,6 +396,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
     paddingVertical: 5,
     paddingHorizontal: 8,

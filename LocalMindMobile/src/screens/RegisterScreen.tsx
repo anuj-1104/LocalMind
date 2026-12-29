@@ -347,7 +347,7 @@ const RegisterScreenInner: React.FC<Props> = ({ navigation }) => {
             )}
 
             {/* Submit Button with Radiant Gradient */}
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Create your account"
               disabled={loading || success}
@@ -355,9 +355,8 @@ const RegisterScreenInner: React.FC<Props> = ({ navigation }) => {
                 hapticFeedback.mediumClick();
                 void submit();
               }}
-              style={({ pressed }) => [
+              style={[
                 styles.submitBtn,
-                pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
                 (loading || success) && { opacity: 0.7 },
               ]}>
               <LinearGradient
@@ -381,7 +380,7 @@ const RegisterScreenInner: React.FC<Props> = ({ navigation }) => {
                   </View>
                 )}
               </LinearGradient>
-            </Pressable>
+            </PressableScale>
 
             {/* Terms note */}
             <AppText

@@ -10,6 +10,7 @@ import React, { useCallback } from 'react';
 import {
   Platform,
   Pressable,
+  StyleSheet,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -19,6 +20,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { useMotion } from '../../hooks/useMotion';
+import { useTheme } from '../../theme/useTheme';
 import { tokens } from '../../theme/tokens';
 import { motion } from '../../theme/motion';
 import { hapticFeedback } from '../../services/hapticService';
@@ -64,6 +66,7 @@ export const PressableScale: React.FC<PressableScaleProps> = ({
   haptic = true,
   enableRipple = true,
 }) => {
+  const theme = useTheme();
   const { isReducedMotion } = useMotion();
   const pressed = useSharedValue(0);
 
@@ -100,8 +103,43 @@ export const PressableScale: React.FC<PressableScaleProps> = ({
     pressed.value = 0;
   }, [pressed]);
 
+  const flatStyle = StyleSheet.flatten(style) as ViewStyle | undefined;
+  const layoutWrapperStyle: ViewStyle = {};
+  let pressableStyle: StyleProp<ViewStyle> = style;
+  if (flatStyle) {
+    const {
+      flex,
+      flexGrow,
+      flexShrink,
+      flexBasis,
+      alignSelf,
+      margin,
+      marginTop,
+      marginBottom,
+      marginLeft,
+      marginRight,
+      marginHorizontal,
+      marginVertical,
+      ...restStyle
+    } = flatStyle;
+    if (flex !== undefined) layoutWrapperStyle.flex = flex;
+    if (flexGrow !== undefined) layoutWrapperStyle.flexGrow = flexGrow;
+    if (flexShrink !== undefined) layoutWrapperStyle.flexShrink = flexShrink;
+    if (flexBasis !== undefined) layoutWrapperStyle.flexBasis = flexBasis;
+    if (alignSelf !== undefined) layoutWrapperStyle.alignSelf = alignSelf;
+    if (flatStyle.minWidth !== undefined) layoutWrapperStyle.minWidth = flatStyle.minWidth;
+    if (margin !== undefined) layoutWrapperStyle.margin = margin;
+    if (marginTop !== undefined) layoutWrapperStyle.marginTop = marginTop;
+    if (marginBottom !== undefined) layoutWrapperStyle.marginBottom = marginBottom;
+    if (marginLeft !== undefined) layoutWrapperStyle.marginLeft = marginLeft;
+    if (marginRight !== undefined) layoutWrapperStyle.marginRight = marginRight;
+    if (marginHorizontal !== undefined) layoutWrapperStyle.marginHorizontal = marginHorizontal;
+    if (marginVertical !== undefined) layoutWrapperStyle.marginVertical = marginVertical;
+    pressableStyle = restStyle;
+  }
+
   return (
-    <Animated.View style={[containerStyle, animStyle]}>
+    <Animated.View style={[layoutWrapperStyle, containerStyle, animStyle]}>
       <Pressable
         id={id}
         testID={testID}
@@ -117,10 +155,10 @@ export const PressableScale: React.FC<PressableScaleProps> = ({
         accessibilityHint={accessibilityHint}
         android_ripple={
           enableRipple && Platform.OS === 'android'
-            ? tokens.ripple(true, false)
+            ? tokens.ripple(theme.dark, false)
             : undefined
         }
-        style={style}>
+        style={pressableStyle}>
         {children}
       </Pressable>
     </Animated.View>

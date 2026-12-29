@@ -3,6 +3,7 @@
 export const STORAGE_KEYS = {
   themePreference: 'theme_preference',
   serverUrl: 'server_url',
+  serverUrlHistory: 'server_url_history',
   serverProbed: 'server_probed',
   onboardingSeen: 'onboarding_seen',
 } as const;

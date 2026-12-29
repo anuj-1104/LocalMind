@@ -25,9 +25,21 @@ interface DocumentDetailParams {
 export function useAppNavigation() {
   const navigation = useNavigation<any>();
 
-  // Safely navigate across nested navigators
+  // Safely navigate across nested navigators by finding the navigator that owns `screen`.
   const safeNavigate = (screen: string, params?: any) => {
-    const parent = navigation.getParent();
+    const parent = typeof navigation?.getParent === 'function' ? navigation.getParent() : undefined;
+    const grandparent = typeof parent?.getParent === 'function' ? parent.getParent() : undefined;
+    const candidates = [navigation, parent, grandparent].filter(Boolean);
+
+    for (const nav of candidates) {
+      const state = typeof nav?.getState === 'function' ? nav.getState() : undefined;
+      const routeNames: string[] | undefined = state?.routeNames;
+      if (Array.isArray(routeNames) && routeNames.includes(screen) && typeof nav?.navigate === 'function') {
+        nav.navigate(screen, params);
+        return;
+      }
+    }
+
     if (parent?.navigate) {
       try {
         parent.navigate(screen, params);
@@ -37,8 +49,8 @@ export function useAppNavigation() {
     try {
       navigation.navigate(screen, params);
     } catch {
-      const stack = navigation.getParent() ?? navigation;
-      stack.navigate(screen, params);
+      const stack = parent ?? navigation;
+      stack?.navigate?.(screen, params);
     }
   };
 
@@ -68,7 +80,7 @@ export function useAppNavigation() {
     openResearch: () => safeNavigate('Research'),
     openServerSettings: () => safeNavigate('ServerConnection'),
     openWelcome: () => safeNavigate('Welcome'),
-    openSlides: (params?: { topic?: string; fileName?: string; documentId?: string; workspaceId?: string; flashcardMode?: boolean }) =>
+    openSlides: (params?: { topic?: string; fileName?: string; documentId?: string; workspaceId?: string; flashcardMode?: boolean; contextText?: string; documentTitle?: string; id?: string; seedTopic?: string }) =>
       safeNavigate('Slides', params),
 
     openDrawer: () => {
@@ -94,6 +106,16 @@ export function useAppNavigation() {
       }
     },
 
-    goBack: () => stack.canGoBack() && stack.goBack(),
+    goBack: (): boolean => {
+      if (typeof navigation?.canGoBack === 'function' && navigation.canGoBack()) {
+        navigation.goBack();
+        return true;
+      }
+      if (typeof stack?.canGoBack === 'function' && stack.canGoBack()) {
+        stack.goBack();
+        return true;
+      }
+      return false;
+    },
   };
 }

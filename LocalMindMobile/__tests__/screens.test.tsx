@@ -95,6 +95,8 @@ jest.mock('../src/hooks/useAdminData', () => ({
   useOptimizeVectorIndex: () => ({ mutate: jest.fn(), mutateAsync: jest.fn(), isPending: false }),
 }));
 
+const mountedTrees: any[] = [];
+
 const renderWithClient = (ui: React.ReactElement) => {
   const qc = new QueryClient({
     defaultOptions: {
@@ -110,6 +112,7 @@ const renderWithClient = (ui: React.ReactElement) => {
   act(() => {
     tree = renderer.create(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
   });
+  mountedTrees.push(tree);
   return tree;
 };
 
@@ -126,6 +129,11 @@ describe('Screen Feature Render Tests', () => {
   afterEach(() => {
     act(() => {
       jest.runOnlyPendingTimers();
+      mountedTrees.splice(0).forEach(t => {
+        try {
+          t.unmount();
+        } catch {}
+      });
     });
     jest.useRealTimers();
   });
