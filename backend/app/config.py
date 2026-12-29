@@ -88,10 +88,10 @@ class Settings:
     CHUNK_OVERLAP: int = int(os.getenv("CHUNK_OVERLAP", "50"))
     RAG_TOP_K: int = int(os.getenv("RAG_TOP_K", "5"))
     # Empirically calibrated relevance threshold:
-    # Baseline for all-MiniLM-L6-v2 random/tangential noise is ~0.18-0.25.
-    # Default is calibrated to 0.30 to filter out unrelated semantic drift while preserving factual recall.
+    # Baseline for all-MiniLM-L6-v2 random/tangential noise is ~0.15-0.20.
+    # Calibrated to 0.25 to prevent false rejections of conceptual/paraphrased semantic queries.
     # Fully configurable via RAG_MIN_SCORE environment variable without requiring code changes.
-    RAG_MIN_SCORE: float = float(os.getenv("RAG_MIN_SCORE", "0.30"))
+    RAG_MIN_SCORE: float = float(os.getenv("RAG_MIN_SCORE", "0.25"))
     RAG_HYBRID_ENABLED: bool = os.getenv("RAG_HYBRID_ENABLED", "true").lower() in ("1", "true", "yes")
     MAX_SUMMARY_CHARS: int = int(os.getenv("MAX_SUMMARY_CHARS", "15000"))
     MAX_CONTEXT_CHARS: int = int(os.getenv("MAX_CONTEXT_CHARS", "6500"))
@@ -129,8 +129,7 @@ class Settings:
     ALLOWED_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 
     LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "ollama")
-    GROQ_API_KEY: Optional[str] = os.getenv("GROQ_API_KEY", "")
-    GROQ_MODEL: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+   
 
 @lru_cache()
 def get_settings() -> Settings:

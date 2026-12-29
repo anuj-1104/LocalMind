@@ -97,26 +97,166 @@ def _atomic_write_text(path: str, text: str) -> None:
 _bm25_cache: Dict[str, Any] = {}
 _reranker: Optional[Any] = None
 _reranker_checked: bool = False
+_model_load_lock = _threading.Lock()
+
+
+class _TransformersEmbedder:
+    """Offline HuggingFace Transformers embedder with mean pooling & L2 norm.
+
+    Used automatically when ``sentence_transformers`` cannot import (for example,
+    when Windows Application Control blocks SciPy compiled extensions). Produces
+    identical 384-dim embeddings to ``SentenceTransformer('all-MiniLM-L6-v2')``.
+    """
+
+    def __init__(self, model_name: str, local_files_only: bool = True):
+        import torch
+        from transformers import AutoModel, AutoTokenizer
+
+        self._torch = torch
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name, local_files_only=local_files_only)
+        self.model = AutoModel.from_pretrained(model_name, local_files_only=local_files_only)
+        self.model.eval()
+        self.max_seq_length = self._resolve_max_seq_length(model_name)
+
+    def _resolve_max_seq_length(self, model_name: str) -> int:
+        try:
+            from huggingface_hub import snapshot_download
+
+            snap_dir = snapshot_download(model_name, local_files_only=True)
+            cfg_path = os.path.join(snap_dir, "sentence_bert_config.json")
+            if os.path.exists(cfg_path):
+                with open(cfg_path, "r", encoding="utf-8") as fh:
+                    val = int(json.load(fh).get("max_seq_length", 256))
+                    if val > 0:
+                        return val
+        except Exception:
+            pass
+        return min(int(getattr(self.model.config, "max_position_embeddings", 256)), 256)
+
+    def get_sentence_embedding_dimension(self) -> int:
+        return int(getattr(self.model.config, "hidden_size", 384))
+
+    def encode(
+        self,
+        texts: Any,
+        batch_size: int = 64,
+        convert_to_numpy: bool = True,
+        show_progress_bar: bool = False,
+        normalize_embeddings: bool = True,
+        **kwargs: Any,
+    ) -> Any:
+        del show_progress_bar, kwargs
+        if isinstance(texts, str):
+            texts = [texts]
+        else:
+            texts = [str(t) for t in texts]
+
+        dim = self.get_sentence_embedding_dimension()
+        if not texts:
+            empty = np.empty((0, dim), dtype="float32")
+            return empty if convert_to_numpy else []
+
+        torch = self._torch
+        step = max(int(batch_size or 64), 1)
+        batches: List[np.ndarray] = []
+        with torch.inference_mode():
+            for i in range(0, len(texts), step):
+                batch = texts[i:i + step]
+                encoded = self.tokenizer(
+                    batch,
+                    padding=True,
+                    truncation=True,
+                    max_length=self.max_seq_length,
+                    return_tensors="pt",
+                )
+                out = self.model(**encoded)
+                mask = encoded["attention_mask"].unsqueeze(-1).expand(out.last_hidden_state.size()).float()
+                summed = torch.sum(out.last_hidden_state * mask, dim=1)
+                counts = torch.clamp(mask.sum(dim=1), min=1e-9)
+                emb = summed / counts
+                if normalize_embeddings:
+                    emb = torch.nn.functional.normalize(emb, p=2, dim=1)
+                batches.append(emb.cpu().numpy().astype("float32"))
+
+        stacked = np.vstack(batches) if len(batches) > 1 else batches[0]
+        return stacked if convert_to_numpy else list(stacked)
+
+
+class _TransformersCrossEncoder:
+    """Offline HuggingFace Cross-Encoder reranker fallback without SciPy dependency."""
+
+    def __init__(self, model_name: str, local_files_only: bool = True):
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+        self._torch = torch
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name, local_files_only=local_files_only)
+        self.model = AutoModelForSequenceClassification.from_pretrained(
+            model_name, local_files_only=local_files_only
+        )
+        self.model.eval()
+
+    def predict(self, pairs: List[Any], batch_size: int = 32, **kwargs: Any) -> np.ndarray:
+        del kwargs
+        if not pairs:
+            return np.empty((0,), dtype="float32")
+
+        torch = self._torch
+        norm_pairs = [(str(p[0]), str(p[1])) for p in pairs]
+        step = max(int(batch_size or 32), 1)
+        scores: List[np.ndarray] = []
+        with torch.inference_mode():
+            for i in range(0, len(norm_pairs), step):
+                batch = norm_pairs[i:i + step]
+                encoded = self.tokenizer(
+                    batch,
+                    padding=True,
+                    truncation=True,
+                    max_length=512,
+                    return_tensors="pt",
+                )
+                logits = self.model(**encoded).logits
+                if logits.ndim == 2 and logits.shape[1] == 1:
+                    logits = logits.squeeze(-1)
+                elif logits.ndim == 2 and logits.shape[1] > 1:
+                    logits = logits[:, -1]
+                scores.append(logits.cpu().numpy().astype("float32"))
+        return np.concatenate(scores) if len(scores) > 1 else scores[0]
 
 
 def get_reranker() -> Optional[Any]:
     """Lazy-loads the cross-encoder model with local_files_only=True.
-    Gracefully falls back to None if offline weights are not cached yet.
+    Falls back to pure Transformers if sentence_transformers is blocked,
+    and gracefully returns None if offline weights are not cached yet.
     """
     global _reranker, _reranker_checked
     if not getattr(settings, "RAG_RERANKER_ENABLED", True):
         return None
     if _reranker is None and not _reranker_checked:
-        _reranker_checked = True
-        try:
-            from sentence_transformers.cross_encoder import CrossEncoder
-            model_name = getattr(settings, "RAG_RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
-            logger.info("Attempting to load local cross-encoder reranker: %s", model_name)
-            _reranker = CrossEncoder(model_name, local_files_only=True)
-            logger.info("Cross-encoder reranker %s successfully loaded offline.", model_name)
-        except Exception as exc:
-            logger.info("Cross-encoder reranker unavailable offline (%s); using bi-encoder rescorer fallback.", exc)
-            _reranker = None
+        with _model_load_lock:
+            if _reranker is None and not _reranker_checked:
+                _reranker_checked = True
+                model_name = getattr(settings, "RAG_RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
+                logger.info("Attempting to load local cross-encoder reranker: %s", model_name)
+                try:
+                    from sentence_transformers.cross_encoder import CrossEncoder
+                    _reranker = CrossEncoder(model_name, local_files_only=True)
+                    logger.info("Cross-encoder reranker %s successfully loaded offline.", model_name)
+                except Exception as exc:
+                    try:
+                        _reranker = _TransformersCrossEncoder(model_name, local_files_only=True)
+                        logger.info(
+                            "Cross-encoder reranker %s loaded via local Transformers fallback (%s).",
+                            model_name,
+                            exc,
+                        )
+                    except Exception as tf_exc:
+                        logger.info(
+                            "Cross-encoder reranker unavailable offline (%s / %s); using bi-encoder rescorer fallback.",
+                            exc,
+                            tf_exc,
+                        )
+                        _reranker = None
     return _reranker
 
 _embedder: Optional[Any] = None
@@ -129,19 +269,29 @@ _RETRIEVAL_CACHE_MAX_SIZE = 512
 def get_embedder() -> Any:
     global _embedder
     if _embedder is None:
-        if not HAS_ST or SentenceTransformer is None:
-            raise RuntimeError(
-                f"Embedding model '{settings.EMBEDDING_MODEL_NAME}' is unavailable: "
-                "sentence-transformers is not installed in this environment."
-            )
-        logger.info("Loading embedding model %s", settings.EMBEDDING_MODEL_NAME)
-        try:
-            _embedder = SentenceTransformer(settings.EMBEDDING_MODEL_NAME, local_files_only=True)
-        except Exception as exc:
-            raise RuntimeError(
-                f"Embedding model '{settings.EMBEDDING_MODEL_NAME}' is not available in the local cache. "
-                "Install or copy the model while online, then run the backend offline."
-            ) from exc
+        with _model_load_lock:
+            if _embedder is None:
+                logger.info("Loading embedding model %s", settings.EMBEDDING_MODEL_NAME)
+                if HAS_ST and SentenceTransformer is not None:
+                    try:
+                        _embedder = SentenceTransformer(settings.EMBEDDING_MODEL_NAME, local_files_only=True)
+                        return _embedder
+                    except Exception as exc:
+                        logger.warning(
+                            "SentenceTransformer load failed (%s); attempting local Transformers fallback.",
+                            exc,
+                        )
+                try:
+                    _embedder = _TransformersEmbedder(settings.EMBEDDING_MODEL_NAME, local_files_only=True)
+                    logger.info(
+                        "Loaded embedding model %s via local Transformers fallback.",
+                        settings.EMBEDDING_MODEL_NAME,
+                    )
+                except Exception as exc:
+                    raise RuntimeError(
+                        f"Embedding model '{settings.EMBEDDING_MODEL_NAME}' is not available in the local cache. "
+                        "Install or copy the model while online, then run the backend offline."
+                    ) from exc
     return _embedder
 
 
@@ -241,8 +391,8 @@ def _chunk_plain_text(
             target_limit = min(getattr(settings, "CHUNK_SIZE_TOKENS", 220), max_model_len - 16)
             target_overlap = min(getattr(settings, "CHUNK_OVERLAP_TOKENS", 40), target_limit // 4)
         else:
-            target_limit = chunk_size
-            target_overlap = overlap
+            target_limit = min(chunk_size, 180)
+            target_overlap = min(overlap, 35)
     elif use_tokens and tokenizer is not None:
         try:
             max_model_len = getattr(get_embedder(), "max_seq_length", 256)
@@ -251,8 +401,8 @@ def _chunk_plain_text(
         target_limit = min(getattr(settings, "CHUNK_SIZE_TOKENS", 220), max_model_len - 16)
         target_overlap = min(getattr(settings, "CHUNK_OVERLAP_TOKENS", 40), target_limit // 4)
     else:
-        target_limit = chunk_size
-        target_overlap = overlap
+        target_limit = min(chunk_size, 180)
+        target_overlap = min(overlap, 35)
 
     sentences = _split_sentences(text)
     if not sentences:
@@ -291,23 +441,24 @@ def _chunk_plain_text(
                     break
             continue
 
-        if current_sentences and current_units + su > target_limit:
+        candidate_units = _count_tokens(" ".join(current_sentences + [sent]), tokenizer) if use_tokens else (current_units + su)
+        if current_sentences and candidate_units > target_limit:
             chunks.append(" ".join(current_sentences).strip())
             # Overlap using complete sentences from the tail without splitting mid-sentence
             overlap_sentences: List[str] = []
             overlap_count = 0
             for s in reversed(current_sentences):
                 s_u = _count_tokens(s, tokenizer) if use_tokens else len(s.split())
-                if overlap_count + s_u <= target_overlap or not overlap_sentences:
+                if overlap_count + s_u <= target_overlap:
                     overlap_sentences.insert(0, s)
                     overlap_count += s_u
                 else:
                     break
             current_sentences = list(overlap_sentences)
-            current_units = overlap_count
+            current_units = _count_tokens(" ".join(current_sentences), tokenizer) if (use_tokens and current_sentences) else overlap_count
 
         current_sentences.append(sent)
-        current_units += su
+        current_units = _count_tokens(" ".join(current_sentences), tokenizer) if use_tokens else (current_units + su)
 
     if current_sentences:
         joined = " ".join(current_sentences).strip()
@@ -377,13 +528,25 @@ def chunk_text(
 
 
 def _doc_dir(document_id: str) -> str:
-    base = os.path.join(settings.VECTOR_STORE_DIRECTORY, document_id)
+    doc_str = str(document_id).strip()
+    if not re.match(r"^[a-zA-Z0-9_\-]{1,64}$", doc_str):
+        raise ValueError(f"Invalid document_id format for directory path: {document_id}")
+    docs_root = os.path.realpath(os.path.abspath(settings.VECTOR_STORE_DIRECTORY))
+    base = os.path.realpath(os.path.abspath(os.path.join(docs_root, doc_str)))
+    if not base.startswith(docs_root + os.sep) and base != docs_root:
+        raise ValueError(f"Directory traversal detected in document_id: {document_id}")
     os.makedirs(base, exist_ok=True)
     return base
 
 
 def _workspace_dir(workspace_id: str) -> str:
-    base = os.path.join(settings.VECTOR_STORE_DIRECTORY, "workspaces", str(workspace_id))
+    ws_str = str(workspace_id).strip()
+    if not re.match(r"^[a-zA-Z0-9_\-]{1,64}$", ws_str):
+        raise ValueError(f"Invalid workspace_id format for directory path: {workspace_id}")
+    workspaces_root = os.path.realpath(os.path.abspath(os.path.join(settings.VECTOR_STORE_DIRECTORY, "workspaces")))
+    base = os.path.realpath(os.path.abspath(os.path.join(workspaces_root, ws_str)))
+    if not base.startswith(workspaces_root + os.sep) and base != workspaces_root:
+        raise ValueError(f"Directory traversal detected in workspace_id: {workspace_id}")
     os.makedirs(base, exist_ok=True)
     return base
 

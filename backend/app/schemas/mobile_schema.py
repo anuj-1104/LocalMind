@@ -55,8 +55,8 @@ class GeofenceExtractRequest(BaseModel):
         return data
 
 class DocumentTextUploadRequest(BaseModel):
-    filename: str = Field(..., description="The name to give to this text document, e.g., Scanned_Receipt.txt")
-    content: str = Field(..., description="The raw OCR text extracted by the mobile app")
+    filename: str = Field(..., max_length=255, description="The name to give to this text document, e.g., Scanned_Receipt.txt")
+    content: str = Field(..., max_length=1_000_000, description="The raw OCR text extracted by the mobile app (max 1MB)")
     workspace_id: Optional[str] = Field(None, description="Optional workspace ID to attach the document to")
 
 class VoiceAskRequest(BaseModel):

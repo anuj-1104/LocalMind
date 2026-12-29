@@ -171,3 +171,5 @@ def test_all_workspace_endpoints_reject_idor(setup_users_and_resources):
     assert c.post(f"/api/workspaces/{ws_a_id}/mindmap", headers=h).status_code == 404
     # 10. Stream workspace
     assert c.post(f"/api/stream/workspaces/{ws_a_id}", json={"question": "hello"}, headers=h).status_code == 404
+    # 11. Mobile Voice ask workspace IDOR
+    assert c.post("/api/mobile/voice/ask", json={"question": "hello", "workspace_id": ws_a_id}, headers=h).status_code == 404

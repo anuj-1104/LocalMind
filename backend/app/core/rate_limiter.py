@@ -9,6 +9,8 @@ from config import settings
 class InMemoryRateLimiter:
     """Thread-safe sliding-window in-memory rate limiter."""
 
+    TRUSTED_PROXIES = {"127.0.0.1", "::1", "localhost", "testclient"}
+
     def __init__(self, requests_limit: int = 20, window_seconds: int = 60):
         self.requests_limit = requests_limit
         self.window_seconds = window_seconds
@@ -16,11 +18,13 @@ class InMemoryRateLimiter:
         self._lock = threading.Lock()
 
     def _get_client_identifier(self, request: Request) -> str:
-        forwarded = request.headers.get("X-Forwarded-For")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
         client = request.client
-        return client.host if client else "127.0.0.1"
+        peer_ip = client.host if client else "127.0.0.1"
+        if peer_ip in self.TRUSTED_PROXIES:
+            forwarded = request.headers.get("X-Forwarded-For")
+            if forwarded:
+                return forwarded.split(",")[0].strip()
+        return peer_ip
 
     def check(self, request: Request):
         limit = getattr(settings, "AUTH_RATE_LIMIT_PER_MINUTE", self.requests_limit)

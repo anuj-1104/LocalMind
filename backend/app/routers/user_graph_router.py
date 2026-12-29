@@ -31,14 +31,24 @@ def get_interest_graph(user_id: ObjectId = Depends(get_current_user_id)):
 
 @router.get("/interests")
 def get_interests_list(user_id: ObjectId = Depends(get_current_user_id)):
+    db = get_db()
+    items = list(db.user_interests.find({"user_id": user_id}))
     return {
         "success": True,
         "message": "Success",
         "data": {
-            "is_cold_start": True,
-            "interests": [],
+            "is_cold_start": len(items) == 0,
+            "interests": [it.get("name") for it in items],
         },
     }
+
+
+@router.post("/interests")
+def add_user_interest(payload: dict, user_id: ObjectId = Depends(get_current_user_id)):
+    db = get_db()
+    name = (payload.get("topic") or payload.get("interest") or payload.get("name") or "General").strip()
+    db.user_interests.insert_one({"user_id": user_id, "name": name})
+    return {"success": True, "message": "Interest added", "data": {"interest": name}}
 
 
 @router.post("/interest-graph/reset")

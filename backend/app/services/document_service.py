@@ -1,4 +1,7 @@
+import logging
 import re
+
+logger = logging.getLogger("localmind")
 
 try:
     import pymupdf

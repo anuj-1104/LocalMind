@@ -2,9 +2,11 @@ import asyncio
 import logging
 import datetime
 import re
+import threading
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Depends, Request
 from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from bson import ObjectId
 
 from database import get_db
@@ -713,7 +715,13 @@ async def chat_endpoint(
             }
 
         try:
-            relevant = search_workspace(workspace_id_str, retrieval_query, top_k=settings.RAG_TOP_K, min_score=settings.RAG_MIN_SCORE)
+            relevant = await run_in_threadpool(
+                search_workspace,
+                workspace_id_str,
+                retrieval_query,
+                top_k=settings.RAG_TOP_K,
+                min_score=settings.RAG_MIN_SCORE,
+            )
             logger.info("Workspace RAG search: ws=%s, query=%r, min_score=%.2f -> %d chunks: %s", workspace_id_str, retrieval_query, settings.RAG_MIN_SCORE, len(relevant), [c.get('score') for c in relevant])
             if relevant:
                 allowed_ids = {str(value) for value in (workspace.get("document_ids") or [])}
@@ -814,12 +822,19 @@ async def chat_endpoint(
             full = ""
             active_sources = list(rag_sources) if rag_sources else []
             gen = None
+            stop_event = threading.Event()
             try:
                 if rag_context:
-                    gen = ollama_service.answer_from_context_stream(payload.message, rag_context, sources=active_sources)
+                    gen = ollama_service.answer_from_context_stream(
+                        payload.message,
+                        rag_context,
+                        sources=active_sources,
+                        stop_event=stop_event,
+                    )
                     for delta in gen:
                         if request and await request.is_disconnected():
                             logger.info("Client disconnected during workspace RAG stream; stopping Ollama.")
+                            stop_event.set()
                             break
                         full += delta
                         yield format_sse("delta", {"text": delta})
@@ -848,10 +863,12 @@ async def chat_endpoint(
                             "repeat_last_n": 32,  # Was 64 — smaller look-back = faster
                             "stop": ["<|im_end|>", "<|endoftext|>", "### User:", "\n\nUser:", "User:"],
                         },
+                        stop_event=stop_event,
                     )
                     for delta in gen:
                         if request and await request.is_disconnected():
                             logger.info("Client disconnected during chat stream; stopping Ollama.")
+                            stop_event.set()
                             break
                         full += delta
                         yield format_sse("delta", {"text": delta})
@@ -886,6 +903,7 @@ async def chat_endpoint(
                 logger.error("Unexpected error in chat stream: %s", exc)
                 yield format_sse("error", {"detail": str(exc)})
             finally:
+                stop_event.set()
                 if gen is not None and hasattr(gen, "close"):
                     try:
                         gen.close()

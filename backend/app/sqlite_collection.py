@@ -24,6 +24,12 @@ except ImportError:
             return isinstance(oid, str) and len(oid) == 24 and all(c in "0123456789abcdefABCDEF" for c in oid)
     HAS_BSON = False
 
+try:
+    from pymongo.errors import DuplicateKeyError
+except ImportError:
+    class DuplicateKeyError(Exception):
+        pass
+
 logger = logging.getLogger("localmind")
 
 
@@ -412,11 +418,15 @@ class SQLiteCollection:
         id_str, user_id, workspace_id, session_id, email, json_data = _doc_to_storage(doc)
         with self.db.lock:
             cur = self.db.conn.cursor()
-            cur.execute(
-                f"INSERT OR REPLACE INTO {self._table_name} (_id, user_id, workspace_id, session_id, email, data) VALUES (?, ?, ?, ?, ?, ?)",
-                (id_str, user_id, workspace_id, session_id, email, json_data)
-            )
-            self.db.conn.commit()
+            try:
+                cur.execute(
+                    f"INSERT INTO {self._table_name} (_id, user_id, workspace_id, session_id, email, data) VALUES (?, ?, ?, ?, ?, ?)",
+                    (id_str, user_id, workspace_id, session_id, email, json_data)
+                )
+                self.db.conn.commit()
+            except sqlite3.IntegrityError as exc:
+                self.db.conn.rollback()
+                raise DuplicateKeyError(f"Duplicate key violation in {self._table_name}: {exc}") from exc
 
         # Update original dict with generated _id if needed
         if "_id" not in doc:
@@ -435,11 +445,15 @@ class SQLiteCollection:
 
         with self.db.lock:
             cur = self.db.conn.cursor()
-            cur.executemany(
-                f"INSERT OR REPLACE INTO {self._table_name} (_id, user_id, workspace_id, session_id, email, data) VALUES (?, ?, ?, ?, ?, ?)",
-                rows
-            )
-            self.db.conn.commit()
+            try:
+                cur.executemany(
+                    f"INSERT INTO {self._table_name} (_id, user_id, workspace_id, session_id, email, data) VALUES (?, ?, ?, ?, ?, ?)",
+                    rows
+                )
+                self.db.conn.commit()
+            except sqlite3.IntegrityError as exc:
+                self.db.conn.rollback()
+                raise DuplicateKeyError(f"Duplicate key violation in {self._table_name}: {exc}") from exc
         return InsertManyResult(inserted_ids)
 
     def update_one(self, filter_dict: Dict[str, Any], update_dict: Dict[str, Any], upsert: bool = False) -> UpdateResult:
@@ -514,8 +528,30 @@ class SQLiteCollection:
         return len(self._query_all(filter_dict))
 
     def create_index(self, keys: Any, unique: bool = False):
-        """Creates an index or records index definition."""
-        return None
+        """Creates an index or unique constraint on the SQLite table."""
+        col = None
+        if isinstance(keys, str):
+            col = keys
+        elif isinstance(keys, list) and keys and isinstance(keys[0], tuple):
+            col = keys[0][0]
+        elif isinstance(keys, list) and keys and isinstance(keys[0], str):
+            col = keys[0]
+
+        valid_cols = {"user_id", "workspace_id", "session_id", "email"}
+        if col in valid_cols:
+            idx_name = f"uidx_{self._table_name}_{col}" if unique else f"idx_{self._table_name}_{col}"
+            sql = (
+                f"CREATE UNIQUE INDEX IF NOT EXISTS {idx_name} ON {self._table_name} ({col}) WHERE {col} IS NOT NULL;"
+                if unique else
+                f"CREATE INDEX IF NOT EXISTS {idx_name} ON {self._table_name} ({col});"
+            )
+            with self.db.lock:
+                try:
+                    cur = self.db.conn.cursor()
+                    cur.execute(sql)
+                    self.db.conn.commit()
+                except Exception as exc:
+                    logger.warning("Failed to create index %s on %s: %s", idx_name, self._table_name, exc)
 
     def distinct(self, key: str, filter_dict: Optional[Dict[str, Any]] = None) -> List[Any]:
         docs = self._query_all(filter_dict)

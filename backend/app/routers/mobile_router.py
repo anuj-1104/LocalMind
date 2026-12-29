@@ -10,7 +10,7 @@ from dependencies import get_current_user_id
 from schemas.mobile_schema import VoiceNoteRequest, NotificationSyncRequest, GeofenceExtractRequest, VoiceAskRequest
 from services.ollama_service import ollama_service, OllamaServiceError
 from core.reliability import RELIABILITY_POLICY
-from utils.object_id import serialize_doc
+from utils.object_id import serialize_doc, is_valid_object_id
 
 import re
 
@@ -146,9 +146,19 @@ def ask_voice(payload: VoiceAskRequest, user_id: ObjectId = Depends(get_current_
 
     context = ""
     if payload.workspace_id:
+        ws_id_str = str(payload.workspace_id).strip()
+        if not is_valid_object_id(ws_id_str):
+            raise HTTPException(status_code=400, detail="Invalid workspace_id format")
+        db = get_db()
+        ws = db.workspaces.find_one({
+            "_id": {"$in": [ObjectId(ws_id_str), ws_id_str]},
+            "user_id": {"$in": [ObjectId(user_id), str(user_id)]}
+        })
+        if not ws:
+            raise HTTPException(status_code=404, detail="Workspace not found or unauthorized")
         try:
             from services.rag_service import search_workspace
-            results = search_workspace(str(payload.workspace_id), question, top_k=3)
+            results = search_workspace(ws_id_str, question, top_k=3)
             if results:
                 context = "\n\nWorkspace Document Context:\n" + "\n---\n".join([r.get("text", "") for r in results if r.get("text")])
         except Exception:

@@ -89,14 +89,45 @@ def _looks_like_summary(question: str) -> bool:
     q = (question or "").lower().strip().rstrip(".?!")
     if q in _GENERAL_SUMMARY_PHRASES:
         return True
-    has_summary = any(s in q for s in ["summar", "overview", "tldr", "tl;dr", "gist"])
+    has_summary = any(s in q for s in ["summar", "overview", "tldr", "tl;dr", "gist", "core themes", "essential takeaways", "main takeaway", "executive summary"])
     is_all_scope = any(scope in q for scope in [
         "all doc", "all file", "all document", "these doc", "this all doc",
-        "entire workspace", "whole workspace", "all of these", "everything"
+        "entire workspace", "whole workspace", "all of these", "everything",
+        "workspace document", "workspace file", "uploaded document", "attached document",
+        "the workspace", "in this workspace", "in the workspace"
     ])
-    if has_summary and is_all_scope:
+    if has_summary and (is_all_scope or len(q.split()) <= 5):
+        return True
+    if re.match(r"^(?:please\s+)?(?:provide|give\s+me|generate|show)\s+(?:an?\s+)?(?:executive\s+)?(?:summary|overview)\b", q):
         return True
     return False
+
+
+def _looks_like_flashcard_request(question: str) -> bool:
+    q = (question or "").lower().strip().rstrip(".?!")
+    patterns = (
+        r"\b(?:flashcards?|study\s+deck|active\s+recall|anki\s+card|revision\s+card)\b",
+        r"\b(?:generate|create|make)\s+(?:\d+\s+)?(?:study\s+)?flashcards?\b",
+    )
+    return any(re.search(p, q) for p in patterns)
+
+
+def _looks_like_quiz_request(question: str) -> bool:
+    q = (question or "").lower().strip().rstrip(".?!")
+    patterns = (
+        r"\b(?:quiz|practice\s+quiz|test\s+prep\s+quiz|multiple\s+choice|mcqs?|practice\s+questions?|exam\s+questions?)\b",
+        r"\b(?:generate|create|make)\s+(?:\d+[-\s]question\s+)?(?:test\s+prep\s+)?quiz\b",
+    )
+    return any(re.search(p, q) for p in patterns)
+
+
+def _looks_like_study_guide_request(question: str) -> bool:
+    q = (question or "").lower().strip().rstrip(".?!")
+    patterns = (
+        r"\b(?:study\s+guide|revision\s+guide|exam\s+takeaways|cheat\s+sheet|comprehensive\s+notes)\b",
+        r"\b(?:generate|create|make)\s+(?:a\s+)?(?:comprehensive\s+)?(?:structured\s+)?study\s+guide\b",
+    )
+    return any(re.search(p, q) for p in patterns)
 
 
 def _looks_like_document_list_request(text: str) -> bool:
@@ -581,7 +612,8 @@ async def ask_workspace(
             try:
                 text, sources = await _gather_workspace_text_async(workspace_id, user_id, payload.document_ids)
             except Exception as exc:
-                return error_stream(f"Summarize failed: {exc}")
+                logger.error("Workspace summarize failed for ws=%s: %s", workspace_id, exc, exc_info=True)
+                return error_stream("Workspace summarization failed. Please check document status and try again.")
 
             async def summary_stream():
                 gen = None
@@ -648,6 +680,160 @@ async def ask_workspace(
                 yield format_sse("done", {})
             return StreamingResponse(greet_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
 
+        # 4. Flashcard request
+        if _looks_like_flashcard_request(question):
+            if not ws_docs:
+                def empty_fc_stream():
+                    yield format_sse("delta", {"text": "Please attach at least one document to this workspace to generate study flashcards."})
+                    yield format_sse("sources", {"sources": []})
+                    yield format_sse("done", {})
+                return StreamingResponse(empty_fc_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
+
+            try:
+                text, sources = await _gather_workspace_text_async(workspace_id, user_id, payload.document_ids)
+            except Exception as exc:
+                logger.error("Workspace flashcard generation failed for ws=%s: %s", workspace_id, exc, exc_info=True)
+                return error_stream("Flashcard generation failed. Please try again.")
+
+            async def fc_stream():
+                gen = None
+                fc_prompt = (
+                    "You are an expert tutor. Based ONLY on the provided document excerpts, generate 5 comprehensive study flashcards.\n"
+                    "Format each flashcard cleanly as:\n\n"
+                    "### Card 1: [Key Concept / Question]\n"
+                    "**Definition / Answer**: [Clear, precise definition directly from text]\n"
+                    "**Key Takeaway**: [Essential takeaway]\n\n"
+                    "Format all 5 cards consistently without any extra commentary.\n\n"
+                    f"DOCUMENT EXCERPTS:\n{text[:6000]}"
+                )
+                try:
+                    yield format_sse("delta", {"text": "Here are 5 active-recall study flashcards generated from your workspace documents:\n\n"})
+                    gen = ollama_service.chat_stream(
+                        [{"role": "user", "content": fc_prompt}],
+                        model=ollama_service.best_model_for_chat(),
+                        options={"num_predict": 1024, "temperature": 0.2},
+                    )
+                    for delta in gen:
+                        if request and await request.is_disconnected():
+                            break
+                        yield format_sse("delta", {"text": delta})
+                        await asyncio.sleep(0)
+                    yield format_sse("sources", {"sources": sources, "confidence": {"score": 1.0, "percentage": "100%", "level": "high", "label": "Document Grounded"}})
+                except Exception as exc:
+                    yield format_sse("error", {"detail": str(exc)})
+                finally:
+                    if gen is not None and hasattr(gen, "close"):
+                        try:
+                            gen.close()
+                        except Exception:
+                            pass
+                yield format_sse("done", {})
+            return StreamingResponse(fc_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
+
+        # 5. Quiz request
+        if _looks_like_quiz_request(question):
+            if not ws_docs:
+                def empty_qz_stream():
+                    yield format_sse("delta", {"text": "Please attach at least one document to this workspace to generate a practice quiz."})
+                    yield format_sse("sources", {"sources": []})
+                    yield format_sse("done", {})
+                return StreamingResponse(empty_qz_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
+
+            try:
+                text, sources = await _gather_workspace_text_async(workspace_id, user_id, payload.document_ids)
+            except Exception as exc:
+                logger.error("Workspace quiz generation failed for ws=%s: %s", workspace_id, exc, exc_info=True)
+                return error_stream("Quiz generation failed. Please try again.")
+
+            async def qz_stream():
+                gen = None
+                qz_prompt = (
+                    "You are an expert academic examiner. Based ONLY on the provided document excerpts, generate a 4-question multiple-choice practice quiz.\n"
+                    "Format each question cleanly as:\n\n"
+                    "### Question 1: [Question text?]\n"
+                    "- A) [Option A]\n"
+                    "- B) [Option B]\n"
+                    "- C) [Option C]\n"
+                    "- D) [Option D]\n\n"
+                    "**Correct Answer**: [Correct Option] — [Clear explanation based strictly on the document]\n\n"
+                    "Provide all 4 questions consistently without any extra commentary.\n\n"
+                    f"DOCUMENT EXCERPTS:\n{text[:6000]}"
+                )
+                try:
+                    yield format_sse("delta", {"text": "Here is a 4-question test prep practice quiz generated from your workspace documents:\n\n"})
+                    gen = ollama_service.chat_stream(
+                        [{"role": "user", "content": qz_prompt}],
+                        model=ollama_service.best_model_for_chat(),
+                        options={"num_predict": 1024, "temperature": 0.2},
+                    )
+                    for delta in gen:
+                        if request and await request.is_disconnected():
+                            break
+                        yield format_sse("delta", {"text": delta})
+                        await asyncio.sleep(0)
+                    yield format_sse("sources", {"sources": sources, "confidence": {"score": 1.0, "percentage": "100%", "level": "high", "label": "Document Grounded"}})
+                except Exception as exc:
+                    yield format_sse("error", {"detail": str(exc)})
+                finally:
+                    if gen is not None and hasattr(gen, "close"):
+                        try:
+                            gen.close()
+                        except Exception:
+                            pass
+                yield format_sse("done", {})
+            return StreamingResponse(qz_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
+
+# 7. Study guide request
+        if _looks_like_study_guide_request(question):
+            if not ws_docs:
+                def empty_sg_stream():
+                    yield format_sse("delta", {"text": "Please attach at least one document to this workspace to generate a study guide."})
+                    yield format_sse("sources", {"sources": []})
+                    yield format_sse("done", {})
+                return StreamingResponse(empty_sg_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
+
+            try:
+                text, sources = await _gather_workspace_text_async(workspace_id, user_id, payload.document_ids)
+            except Exception as exc:
+                logger.error("Workspace study guide generation failed for ws=%s: %s", workspace_id, exc, exc_info=True)
+                return error_stream("Study guide generation failed. Please try again.")
+
+            async def sg_stream():
+                gen = None
+                sg_prompt = (
+                    "Based on the following workspace document content, create a comprehensive, structured study guide.\n"
+                    "Include the following sections:\n"
+                    "- ## 1. Executive Summary & Core Themes\n"
+                    "- ## 2. Key Definitions & Terminology\n"
+                    "- ## 3. Core Mechanisms & Principles\n"
+                    "- ## 4. High-Yield Exam Takeaways\n\n"
+                    "Use clean markdown formatting with bold headers and bullet points.\n\n"
+                    f"DOCUMENT EXCERPTS:\n{text[:6000]}"
+                )
+                try:
+                    yield format_sse("delta", {"text": "Here is a comprehensive study guide generated from your workspace documents:\n\n"})
+                    gen = ollama_service.chat_stream(
+                        [{"role": "user", "content": sg_prompt}],
+                        model=ollama_service.best_model_for_chat(),
+                        options={"num_predict": 1200, "temperature": 0.2},
+                    )
+                    for delta in gen:
+                        if request and await request.is_disconnected():
+                            break
+                        yield format_sse("delta", {"text": delta})
+                        await asyncio.sleep(0)
+                    yield format_sse("sources", {"sources": sources, "confidence": {"score": 1.0, "percentage": "100%", "level": "high", "label": "Document Grounded"}})
+                except Exception as exc:
+                    yield format_sse("error", {"detail": str(exc)})
+                finally:
+                    if gen is not None and hasattr(gen, "close"):
+                        try:
+                            gen.close()
+                        except Exception:
+                            pass
+                yield format_sse("done", {})
+            return StreamingResponse(sg_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
+
         # 4. Empty workspace check for regular questions
         if not ws_docs:
             def empty_ws_stream():
@@ -675,10 +861,10 @@ async def ask_workspace(
                 )
             except Exception as exc:
                 logger.error("Workspace search failed after refresh for ws=%s: %s", workspace_id, exc, exc_info=True)
-                return error_stream(f"Search failed: {exc}")
+                return error_stream("Workspace search is temporarily unavailable. Please try again.")
         except Exception as exc:
             logger.error("Workspace search failed for ws=%s: %s", workspace_id, exc, exc_info=True)
-            return error_stream(f"Search failed: {exc}")
+            return error_stream("Workspace search is temporarily unavailable. Please try again.")
 
         if not relevant and ws_docs and not payload.document_ids:
             _refresh_workspace_index(workspace_id)
@@ -743,7 +929,7 @@ async def ask_workspace(
 
         return StreamingResponse(event_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
 
-    # ----------------- NON-STREAMING RESPONSE (JSON) -----------------
+   
     if should_summarize:
         return _summarize_workspace(workspace_id, user_id, payload.document_ids)
 
@@ -786,6 +972,14 @@ async def ask_workspace(
             "message": "Success",
             "data": {"answer": msg, "sources": doc_sources, "confidence": {"score": 1.0, "percentage": "100%", "level": "high", "label": "Assistant Greeting"}, "summarized": False},
         }
+
+    if _looks_like_flashcard_request(question):
+        return generate_workspace_flashcards(workspace_id, None, user_id)
+
+    if _looks_like_quiz_request(question):
+        return generate_workspace_quiz(workspace_id, None, user_id)
+    if _looks_like_study_guide_request(question):
+        return generate_workspace_study_guide(workspace_id, None, user_id)
 
     if not ws_docs:
         return {
@@ -1028,9 +1222,10 @@ async def _gather_workspace_text_async(
         text = "\n\n".join(c.get("text", "") for c in chunks)
         if not text.strip():
             continue
-        trimmed = text[:per_doc_limit]
-        parts.append(f"=== Document: {meta['filename']} ===\n{trimmed}")
-        sources.append({"document_id": meta["document_id"], "filename": meta["filename"]})
+        sampled = _sample_study_text(text, max_chars=per_doc_limit)
+        fn = meta.get("original_filename") or meta.get("filename", "Document")
+        parts.append(f"=== Document: {fn} ===\n{sampled}")
+        sources.append({"document_id": meta["document_id"], "original_filename": fn})
 
     if not parts:
         raise HTTPException(status_code=404, detail="No text content in workspace documents")
@@ -1124,110 +1319,6 @@ def _summarize_workspace(
     }
 
 
-@router.post("/{workspace_id}/mindmap")
-def generate_workspace_mindmap(
-    workspace_id: str,
-    user_id: ObjectId = Depends(get_current_user_id),
-):
-    """
-    Generate an interactive, hierarchical Mermaid.js Mind-Map from workspace documents.
-    """
-    db = get_db()
-    if not is_valid_object_id(workspace_id):
-        raise HTTPException(status_code=400, detail="Invalid workspace_id")
-    ws = db.workspaces.find_one({"_id": ObjectId(workspace_id), "user_id": user_id})
-    if not ws:
-        raise HTTPException(status_code=404, detail="Workspace not found")
-
-    ws_name = ws.get("name", "Knowledge Base")
-    doc_ids = ws.get("document_ids") or []
-    if not doc_ids:
-        return {
-            "success": True,
-            "message": "Empty workspace",
-            "data": {
-                "workspace_id": workspace_id,
-                "workspace_name": ws_name,
-                "mermaid": f'graph TD\n  Root["📚 {ws_name}"] --> Empty["No documents attached yet\nUpload PDF/DOCX to generate graph"]',
-                "raw_analysis": "This workspace does not have any attached documents yet. Upload PDF, DOCX, or TXT files to automatically generate an interactive concept mind-map!",
-                "sources": [],
-            },
-        }
-
-    try:
-        text, sources = _gather_workspace_text(workspace_id, user_id)
-    except HTTPException:
-        text, sources = "", []
-
-    if not text:
-        return {
-            "success": True,
-            "message": "No readable text",
-            "data": {
-                "workspace_id": workspace_id,
-                "workspace_name": ws_name,
-                "mermaid": f'graph TD\n  Root["📚 {ws_name}"] --> Empty["Documents are currently processing..."]',
-                "raw_analysis": "Document chunks are being processed into vectors.",
-                "sources": [],
-            },
-        }
-
-    prompt = f"""You are an expert knowledge graph and mind-map generator.
-Analyze the following document summary from the '{ws_name}' workspace and generate a concise, hierarchical Mermaid.js mind-map.
-
-INSTRUCTIONS:
-1. Start with 'graph TD'.
-2. Root node should be: Root[" {ws_name}"]
-3. Create 2 to 3 major branch nodes (e.g., Core Topics, Key Algorithms).
-4. Connect each branch to 2 leaf nodes with short labels.
-5. Return ONLY the Mermaid code block inside ```mermaid and ``` tags, followed by 3 key takeaways.
-
-DOCUMENT TEXT:
-{text[:1500]}
-"""
-
-    try:
-        raw_response = ollama_service.chat(
-            [{"role": "user", "content": prompt}],
-            options={"num_predict": 250, "temperature": 0.1}
-        )
-        
-        # Extract mermaid syntax
-        mermaid_code = ""
-        if "```mermaid" in raw_response:
-            mermaid_code = raw_response.split("```mermaid")[1].split("```")[0].strip()
-        elif "graph TD" in raw_response:
-            mermaid_code = "graph TD" + raw_response.split("graph TD")[1].split("```")[0].strip()
-        else:
-            mermaid_code = f"graph TD\n  Root[\"📚 {ws_name}\"] --> A[\"Key Concepts\"]\n  Root --> B[\"Architecture\"]"
-
-        # Sanitize mermaid: remove stray table rows or markdown syntax generated by small SLMs
-        clean_lines = []
-        for line in mermaid_code.split("\n"):
-            l_str = line.strip()
-            if l_str.startswith("|") and l_str.endswith("|") and "-->" not in l_str and "[" not in l_str:
-                continue
-            clean_lines.append(line)
-        mermaid_code = "\n".join(clean_lines).strip()
-        if not mermaid_code.startswith("graph"):
-            mermaid_code = "graph TD\n" + mermaid_code
-
-        return {
-            "success": True,
-            "message": "Mind-map generated successfully",
-            "data": {
-                "workspace_id": workspace_id,
-                "workspace_name": ws_name,
-                "mermaid": mermaid_code,
-                "mindmap": mermaid_code,
-                "raw_analysis": raw_response.strip(),
-                "sources": sources,
-            },
-        }
-    except OllamaServiceError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
-
-
 def _extract_json_array(raw_text: str, root_key: str) -> List[dict]:
     return extract_study_json(raw_text, root_key)
 @router.post("/{workspace_id}/flashcards")
@@ -1306,7 +1397,7 @@ TEXT:
         raw_response = ollama_service.chat(
             [{"role": "user", "content": prompt}],
             format="json",
-            options={"num_predict": 512, "temperature": 0.15, "repeat_penalty": 1.15}
+            options={"num_predict": 1024, "temperature": 0.15, "repeat_penalty": 1.15}
         )
         cards = extract_study_json(raw_response, "flashcards")
         formatted_cards = format_and_deduplicate_flashcards(

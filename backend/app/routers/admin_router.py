@@ -95,6 +95,14 @@ def get_diagnostics(user_id: ObjectId = Depends(get_current_user_id)):
         "latency_ms": v_lat,
     })
 
+    subsystem_statuses = [s["status"] for s in subsystems]
+    if any(s == "degraded" for s in subsystem_statuses):
+        overall = "degraded"
+    elif any(s == "warning" for s in subsystem_statuses):
+        overall = "warning"
+    else:
+        overall = "healthy"
+
     return {
         "success": True,
         "data": {
@@ -115,25 +123,39 @@ def get_diagnostics(user_id: ObjectId = Depends(get_current_user_id)):
 
 @router.get("/api/admin/dashboard")
 def get_admin_dashboard(user_id: ObjectId = Depends(get_current_user_id)):
-    """Return system resource metrics (CPU, RAM, Disk, Uptime)."""
+    """Return live system resource metrics (CPU, RAM, Disk, Uptime)."""
     _require_admin(user_id)
     try:
-        disk_usage = shutil.disk_usage(os.path.abspath(os.sep))
+        import psutil
+        cpu_pct = round(psutil.cpu_percent(interval=None), 1)
+        vm = psutil.virtual_memory()
+        ram_pct = round(vm.percent, 1)
+        ram_used_gb = round(vm.used / (1024**3), 2)
+        ram_total_gb = round(vm.total / (1024**3), 2)
+
+        disk_path = os.path.abspath(settings.UPLOAD_DIRECTORY) if os.path.exists(settings.UPLOAD_DIRECTORY) else os.path.abspath(os.sep)
+        disk_usage = shutil.disk_usage(disk_path)
         disk_pct = round((disk_usage.used / disk_usage.total) * 100, 1)
+
+        boot_time = psutil.boot_time()
+        uptime_seconds = int(time.time() - boot_time)
 
         return {
             "success": True,
             "data": {
-                "cpu_percent": 8.5,
-                "ram_percent": 42.0,
-                "ram_used_gb": 6.8,
-                "ram_total_gb": 16.0,
+                "cpu_percent": cpu_pct,
+                "ram_percent": ram_pct,
+                "ram_used_gb": ram_used_gb,
+                "ram_total_gb": ram_total_gb,
                 "disk_percent": disk_pct,
-                "uptime_seconds": 7200,
+                "uptime_seconds": uptime_seconds,
                 "active_requests": 1,
             },
         }
-    except Exception:
+    except Exception as exc:
+        logger.warning("Could not read live psutil metrics: %s", exc)
+        disk_usage = shutil.disk_usage(os.path.abspath(os.sep))
+        disk_pct = round((disk_usage.used / disk_usage.total) * 100, 1)
         return {
             "success": True,
             "data": {
@@ -141,7 +163,7 @@ def get_admin_dashboard(user_id: ObjectId = Depends(get_current_user_id)):
                 "ram_percent": 40.0,
                 "ram_used_gb": 6.4,
                 "ram_total_gb": 16.0,
-                "disk_percent": 35.0,
+                "disk_percent": disk_pct,
                 "uptime_seconds": 3600,
                 "active_requests": 1,
             },

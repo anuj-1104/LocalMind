@@ -57,7 +57,6 @@ mapping = {
     ("POST",   "api/workspaces/{id}/summarize"): ("WorkspaceApi.summarize", "workspaceApi.ts:142"),
     ("POST",   "api/workspaces/{id}/flashcards"): ("WorkspaceApi.flashcards", "workspaceApi.ts:159"),
     ("POST",   "api/workspaces/{id}/quiz"): ("WorkspaceApi.quiz", "workspaceApi.ts:173"),
-    ("POST",   "api/workspaces/{id}/mindmap"): ("WorkspaceApi.mindmap", "workspaceApi.ts:181"),
     ("POST",   "api/workspaces/{id}/study-guide"): ("WorkspaceApi.studyGuide", "workspaceApi.ts:188"),
 
     # AI

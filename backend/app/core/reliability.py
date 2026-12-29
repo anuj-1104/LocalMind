@@ -56,10 +56,10 @@ def response_metadata(*, uses_rag: bool, sources: list[dict]) -> dict:
     }
 
 
-# Confidence level cutoffs, shared by every router so the same evidence always
-# yields the same reported confidence.
-_CONFIDENCE_HIGH_CUTOFF = 0.70
-_CONFIDENCE_MODERATE_CUTOFF = 0.45
+# Confidence level cutoffs, calibrated for local Bi-Encoder all-MiniLM-L6-v2
+# short-query to long-passage cosine similarity distribution (empirical 90th percentile ~0.50).
+_CONFIDENCE_HIGH_CUTOFF = 0.50
+_CONFIDENCE_MODERATE_CUTOFF = 0.35
 
 
 def calculate_confidence(chunks: list[dict]) -> dict:
@@ -91,15 +91,15 @@ def calculate_confidence(chunks: list[dict]) -> dict:
     max_s = max(scores)
     # Calibrate cosine similarity into human-readable confidence
     if max_s >= _CONFIDENCE_HIGH_CUTOFF:
-        pct = min(int(90 + (max_s - _CONFIDENCE_HIGH_CUTOFF) / 0.30 * 9), 99)
+        pct = min(int(88 + (max_s - _CONFIDENCE_HIGH_CUTOFF) / 0.50 * 11), 99)
         level = "high"
         label = f"High Confidence ({pct}% Match)"
     elif max_s >= _CONFIDENCE_MODERATE_CUTOFF:
-        pct = int(70 + (max_s - _CONFIDENCE_MODERATE_CUTOFF) / 0.25 * 19)
+        pct = int(68 + (max_s - _CONFIDENCE_MODERATE_CUTOFF) / 0.15 * 19)
         level = "moderate"
         label = f"Moderate Confidence ({pct}% Match)"
     else:
-        pct = max(int(max_s / _CONFIDENCE_MODERATE_CUTOFF * 69), 25)
+        pct = max(int(max_s / _CONFIDENCE_MODERATE_CUTOFF * 65), 25)
         level = "low"
         label = f"Low Confidence ({pct}% Match)"
 

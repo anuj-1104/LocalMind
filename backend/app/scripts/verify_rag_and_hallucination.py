@@ -189,8 +189,15 @@ def test_rag_and_hallucination():
     print(f"Passed      : {passed}/{total} ({(passed/total)*100:.1f}%)")
     print(f"Hallucination Detected: {'YES [!] Attention Needed' if hallucination_detected else 'NO [OK] Grounding Strict & Reliable'}")
 
-    with open("rag_hallucination_report.json", "w", encoding="utf-8") as f:
+    with open("reports/rag_hallucination_report.json", "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
+
+    # Clean up test entities
+    try:
+        requests.delete(f"{BASE}/api/workspaces/{ws_id}", headers=headers, timeout=5)
+        requests.delete(f"{BASE}/api/documents/{doc_id}", headers=headers, timeout=5)
+    except:
+        pass
 
 if __name__ == "__main__":
     test_rag_and_hallucination()

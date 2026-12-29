@@ -10,6 +10,7 @@ from database import get_db
 from dependencies import get_current_user_id
 from config import settings
 from services.rag_service import search_document, clear_cache
+from routers.admin_router import _require_admin
 
 logger = logging.getLogger("localmind")
 
@@ -204,7 +205,8 @@ def vector_stats(user_id: ObjectId = Depends(get_current_user_id)):
 
 @router.post("/vector-optimize")
 def vector_optimize(user_id: ObjectId = Depends(get_current_user_id)):
-    """Flush vector caches and trigger garbage collection."""
+    """Flush vector caches and trigger garbage collection (admin only)."""
+    _require_admin(user_id)
     import gc
     clear_cache()
     gc.collect()

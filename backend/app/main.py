@@ -1,16 +1,11 @@
-# LocalMind AI Main FastAPI application
 from contextlib import asynccontextmanager
-# pyrefly: ignore [missing-import]
-from fastapi import FastAPI, Request, status
-# pyrefly: ignore [missing-import]
+from fastapi import FastAPI, Request, status, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-# pyrefly: ignore [missing-import]
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES
 import os
 from starlette.responses import JSONResponse, FileResponse
-# pyrefly: ignore [missing-import]
 from fastapi.exceptions import RequestValidationError 
-# pyrefly: ignore [missing-import]
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from config import settings
 from core.logging_config import configure_logging
@@ -41,6 +36,43 @@ async def lifespan(app: FastAPI):
     logger.info("Starting %s (%s)", settings.APP_NAME, settings.APP_ENV)
     connect_to_db()
 
+    # Reconcile orphaned background document jobs from previous unclean shutdowns
+    try:
+        from database import get_db
+        import psutil
+        from datetime import datetime as _dt, timezone as _tz
+        db = get_db()
+        stuck_docs = list(db.documents.find({"status": "processing"}))
+        current_pid = os.getpid()
+        for sdoc in stuck_docs:
+            pid = sdoc.get("worker_pid")
+            is_active = False
+            if pid and pid == current_pid:
+                is_active = True
+            elif pid and psutil.pid_exists(pid):
+                try:
+                    proc = psutil.Process(pid)
+                    if proc.is_running() and "python" in proc.name().lower():
+                        is_active = True
+                except Exception:
+                    is_active = False
+
+            if not is_active:
+                logger.warning(
+                    "Reconciling orphaned processing document: doc_id=%s, filename=%s (worker_pid=%s dead)",
+                    sdoc.get("_id"), sdoc.get("original_filename"), pid
+                )
+                db.documents.update_one(
+                    {"_id": sdoc["_id"]},
+                    {"$set": {
+                        "status": "failed",
+                        "error_message": "Processing interrupted by server restart. Please click Re-index to retry.",
+                        "updated_at": _dt.now(_tz.utc),
+                    }}
+                )
+    except Exception as recon_exc:
+        logger.warning("Could not reconcile stuck documents on startup: %s", recon_exc)
+
     try:
         from services.rag_service import get_embedder
         logger.info("Pre-warming embedding model '%s'...", settings.EMBEDDING_MODEL_NAME)
@@ -53,8 +85,6 @@ async def lifespan(app: FastAPI):
 
     # Shutdown logic
     close_db_connection()
-
-
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -79,31 +109,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-class _NoSSECompressionMiddleware:
-    """Skip GZip for Server-Sent Events so token deltas are not buffered."""
-
-    def __init__(self, app):
-        self.app = app
-
-    async def __call__(self, scope, receive, send):
-        if scope.get("type") == "http":
-            headers = {k.lower(): v for k, v in scope.get("headers", [])}
-            accept = headers.get(b"accept", b"").decode("latin-1", "ignore")
-            if "text/event-stream" in accept:
-                scope = dict(scope)
-                scope["headers"] = [
-                    (k, v)
-                    for k, v in scope.get("headers", [])
-                    if k.lower() != b"accept-encoding"
-                ]
-        await self.app(scope, receive, send)
-
-
-app.add_middleware(_NoSSECompressionMiddleware)
-
 app.add_middleware(
     GZipMiddleware,
     minimum_size=1000,
+    exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/vnd.android.package-archive"),
 )
 
 @app.exception_handler(StarletteHTTPException)
@@ -172,10 +181,44 @@ app.include_router(search_router)
 app.include_router(ai_router)
 app.include_router(admin_router)
 
+from bson import ObjectId
+import datetime
+from database import get_db
+from dependencies import get_current_user_id
+
+devices_router = APIRouter(prefix="/api/devices", tags=["Devices"])
+
+@devices_router.post("/register")
+def register_device(payload: dict, user_id: ObjectId = Depends(get_current_user_id)):
+    db = get_db()
+    device_id = payload.get("device_id") or "device_unknown"
+    db.devices.update_one(
+        {"device_id": device_id, "user_id": user_id},
+        {"$set": {**payload, "user_id": user_id, "updated_at": datetime.datetime.now(datetime.timezone.utc)}},
+        upsert=True
+    )
+    return {"success": True, "message": "Device registered successfully", "data": payload}
+
+@devices_router.get("")
+def list_devices(user_id: ObjectId = Depends(get_current_user_id)):
+    db = get_db()
+    devices = list(db.devices.find({"user_id": user_id}))
+    from utils.object_id import serialize_list
+    return {"success": True, "message": "Devices retrieved", "data": serialize_list(devices)}
+
+app.include_router(devices_router)
+
 
 
 @app.get("/ready", tags=["Health & Diagnostics"])
 def server_ready():
+    try:
+        from database import get_db
+        db = get_db()
+        db.users.find_one({})
+    except Exception as exc:
+        logger.error("Readiness probe failed: %s", exc)
+        raise HTTPException(status_code=503, detail="Database not ready")
     return {"status": "ready", "app": settings.APP_NAME, "offline": True}
 
 
@@ -184,21 +227,23 @@ def server_ready():
 def download_apk():
     candidate_paths = [
         os.getenv("APK_PATH", ""),
-        r"D:\Project_MCA_SEM3\LocalMindMobile\android\app\build\outputs\apk\release\app-release.apk",
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "LocalMind.apk"),
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "LocalMind_AI.apk"),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "public_apk", "LocalMind.apk"),
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "website", "public", "LocalMind.apk"),
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "website", "public", "LocalMind_AI.apk"),
+        r"D:\Project_MCA_SEM3\LocalMindMobile\android\app\build\outputs\apk\release\app-release.apk",
+        r"D:\Project_MCA_SEM3\LocalMindMobile\Localmind.apk",
     ]
-    apk_path = None
-    for p in candidate_paths:
-        if p and os.path.exists(p):
-            apk_path = p
-            break
-
-    if not apk_path:
+    # Filter existing paths and pick the newest by modification time
+    existing = [p for p in candidate_paths if p and os.path.exists(p)]
+    if not existing:
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="APK not found")
+
+    existing.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+    apk_path = existing[0]
+
     return FileResponse(
         path=apk_path,
         media_type="application/vnd.android.package-archive",
@@ -207,6 +252,6 @@ def download_apk():
 
 
 if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=settings.PORT)
    
-    import uvicorn 
-    uvicorn.run("main:app", host="127.0.0.1", port=8000)   

@@ -245,6 +245,16 @@ def build_context(
 
 
 def _process_document_in_background(document_id: str, dest_path: str, file_type: str, original_filename: str, target_workspace_id: Optional[str]):
+    from datetime import datetime as _dt, timezone as _tz
+    db = get_db()
+    db.documents.update_one(
+        {"_id": ObjectId(document_id)},
+        {"$set": {
+            "worker_pid": os.getpid(),
+            "processing_started_at": _dt.now(_tz.utc),
+            "updated_at": _dt.now(_tz.utc),
+        }}
+    )
     try:
         text = extract_text(dest_path, file_type)
         if not text or not text.strip():
@@ -256,10 +266,13 @@ def _process_document_in_background(document_id: str, dest_path: str, file_type:
 
         total_chunks = build_index(document_id, chunks, original_filename)
         
-        db = get_db()
         db.documents.update_one(
             {"_id": ObjectId(document_id)},
-            {"$set": {"total_chunks": total_chunks, "status": "ready"}}
+            {"$set": {
+                "total_chunks": total_chunks,
+                "status": "ready",
+                "updated_at": _dt.now(_tz.utc),
+            }}
         )
 
         if target_workspace_id:
@@ -270,11 +283,14 @@ def _process_document_in_background(document_id: str, dest_path: str, file_type:
 
     except Exception as exc:
         logger.error(f"Background processing failed for {document_id}: {exc}", exc_info=True)
-        delete_file_if_exists(dest_path)
         db = get_db()
         db.documents.update_one(
             {"_id": ObjectId(document_id)},
-            {"$set": {"status": "failed", "error_message": str(exc)}}
+            {"$set": {
+                "status": "failed",
+                "error_message": str(exc),
+                "updated_at": _dt.now(_tz.utc),
+            }}
         )
 
 
@@ -361,6 +377,7 @@ async def upload_document(
 
 from schemas.mobile_schema import DocumentTextUploadRequest
 @router.post("/text")
+@router.post("/upload-text")
 async def upload_text_document(
     background_tasks: BackgroundTasks,
     payload: DocumentTextUploadRequest,
@@ -447,9 +464,10 @@ async def upload_text_document(
 
 @router.get("")
 def list_documents(
+    request: Request,
     user_id: ObjectId = Depends(get_current_user_id)
 ):
-    from fastapi.responses import JSONResponse
+    from fastapi.responses import JSONResponse, Response
     import hashlib
 
     db = get_db()
@@ -458,13 +476,18 @@ def list_documents(
     )
     serialized = serialize_list(docs)
 
-    # Build a lightweight ETag from count + newest doc's updated_at
-    # so clients only re-fetch when something actually changed
-    etag_src = f"{len(docs)}"
-    if docs:
-        newest = docs[0].get("updated_at") or docs[0].get("uploaded_at") or ""
-        etag_src += str(newest)
-    etag = '"' + hashlib.md5(etag_src.encode()).hexdigest()[:16] + '"'
+    # Build comprehensive ETag from count + each doc's (id, status, updated_at/uploaded_at, total_chunks)
+    # so any transition from processing -> ready/failed immediately invalidates client cache
+    etag_items = [
+        f"{d.get('_id')}:{d.get('status')}:{d.get('updated_at') or d.get('uploaded_at')}:{d.get('total_chunks', 0)}"
+        for d in docs
+    ]
+    etag_src = f"{len(docs)}|" + "|".join(etag_items)
+    etag = '"' + hashlib.md5(etag_src.encode("utf-8")).hexdigest() + '"'
+
+    if_none_match = request.headers.get("if-none-match")
+    if if_none_match and if_none_match.strip() == etag:
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "private, max-age=5"})
 
     from fastapi.encoders import jsonable_encoder
     return JSONResponse(
@@ -536,7 +559,10 @@ def extract_document_entities(
         raise HTTPException(status_code=404, detail="Document not found")
 
     from services import rag_service
-    chunks = rag_service.get_document_chunks(document_id)
+    try:
+        chunks = rag_service.get_document_chunks(document_id)
+    except Exception:
+        chunks = []
     text = " ".join([c.get("text", "") for c in chunks[:5]])
 
     import re
@@ -568,7 +594,10 @@ def extract_document_tables(
         raise HTTPException(status_code=404, detail="Document not found")
 
     from services import rag_service
-    chunks = rag_service.get_document_chunks(document_id)
+    try:
+        chunks = rag_service.get_document_chunks(document_id)
+    except Exception:
+        chunks = []
     tables = []
     tbl_idx = 0
     for c in chunks:
@@ -728,7 +757,24 @@ def get_document_chunks_route(
 def _get_user_from_header_or_query(
     authorization: Optional[str] = Header(None),
     token: Optional[str] = Query(None),
+    ticket: Optional[str] = Query(None),
+    document_id: Optional[str] = None,
 ) -> ObjectId:
+    import time
+    db = get_db()
+    if ticket:
+        ticket_str = ticket.strip()
+        query = {"ticket": ticket_str}
+        if document_id:
+            query["document_id"] = str(document_id)
+        record = db.view_tickets.find_one(query)
+        if record:
+            db.view_tickets.delete_one({"_id": record["_id"]})
+            if record.get("expires_at", 0) >= time.time():
+                return ObjectId(record["user_id"])
+            raise HTTPException(status_code=401, detail="View ticket has expired")
+        raise HTTPException(status_code=401, detail="Invalid or already used view ticket")
+
     raw_token = None
     if authorization and authorization.startswith("Bearer "):
         raw_token = authorization[7:].strip()
@@ -738,7 +784,7 @@ def _get_user_from_header_or_query(
     if not raw_token:
         raise HTTPException(
             status_code=401,
-            detail="Authentication required (provide Bearer token in Authorization header or ?token= query parameter)"
+            detail="Authentication required (provide Bearer token in Authorization header, ?token=, or ?ticket=)"
         )
     
     try:
@@ -753,7 +799,6 @@ def _get_user_from_header_or_query(
     if not user_id:
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
-    db = get_db()
     jti = payload.get("jti")
     if jti and db.revoked_tokens.find_one({"jti": jti}):
         raise HTTPException(status_code=401, detail="Token has been revoked")
@@ -765,18 +810,56 @@ def _get_user_from_header_or_query(
     return ObjectId(user_id)
 
 
+@router.post("/{document_id}/view-ticket")
+def create_view_ticket(
+    document_id: str,
+    user_id: ObjectId = Depends(get_current_user_id),
+):
+    """Generate a single-use, 60-second view ticket to access document file without exposing JWT in URLs."""
+    if not is_valid_object_id(document_id):
+        raise HTTPException(status_code=400, detail="Invalid document_id")
+    
+    db = get_db()
+    doc = db.documents.find_one({"_id": ObjectId(document_id), "user_id": user_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    import secrets
+    import time
+    ticket = secrets.token_urlsafe(32)
+    expires_at = time.time() + 60.0  # 60s single use
+
+    db.view_tickets.insert_one({
+        "ticket": ticket,
+        "document_id": str(doc["_id"]),
+        "user_id": user_id,
+        "expires_at": expires_at,
+    })
+
+    return {
+        "success": True,
+        "message": "View ticket created",
+        "data": {
+            "ticket": ticket,
+            "expires_in_seconds": 60,
+            "view_url": f"/api/documents/{document_id}/file?ticket={ticket}",
+        }
+    }
+
+
 @router.get("/{document_id}/file")
 @router.get("/{document_id}/view")
 def view_document_file(
     document_id: str,
     authorization: Optional[str] = Header(None),
     token: Optional[str] = Query(None),
+    ticket: Optional[str] = Query(None),
 ):
     """
     Stream and view the uploaded document directly (PDF, DOCX, TXT, etc.).
-    Supports both Authorization header and ?token=<JWT_TOKEN> query parameter for easy rendering in WebViews and PDF viewers.
+    Supports Authorization header, ?ticket=<TICKET>, and ?token=<JWT_TOKEN> query parameter for WebViews/PDF viewers.
     """
-    user_id = _get_user_from_header_or_query(authorization, token)
+    user_id = _get_user_from_header_or_query(authorization, token, ticket, document_id)
     if not is_valid_object_id(document_id):
         raise HTTPException(status_code=400, detail="Invalid document_id")
 
@@ -837,11 +920,12 @@ def download_document_file(
     document_id: str,
     authorization: Optional[str] = Header(None),
     token: Optional[str] = Query(None),
+    ticket: Optional[str] = Query(None),
 ):
     """
     Download the uploaded document file with attachment disposition.
     """
-    user_id = _get_user_from_header_or_query(authorization, token)
+    user_id = _get_user_from_header_or_query(authorization, token, ticket, document_id)
     if not is_valid_object_id(document_id):
         raise HTTPException(status_code=400, detail="Invalid document_id")
 
@@ -869,6 +953,57 @@ def download_document_file(
         filename=original_filename,
         content_disposition_type="attachment"
     )
+
+
+@router.post("/{document_id}/reindex")
+async def reindex_document(
+    document_id: str,
+    background_tasks: BackgroundTasks,
+    user_id: ObjectId = Depends(get_current_user_id),
+):
+    """Trigger re-indexing of a document whose processing failed or needs refresh."""
+    if not is_valid_object_id(document_id):
+        raise HTTPException(status_code=400, detail="Invalid document_id")
+    
+    db = get_db()
+    doc = db.documents.find_one({"_id": ObjectId(document_id), "user_id": user_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    dest_path = doc.get("file_path") or get_upload_path("documents", doc["filename"])
+    if not os.path.exists(dest_path):
+        raise HTTPException(status_code=404, detail="Original document file not found on disk. Please upload again.")
+
+    from datetime import datetime as _dt, timezone as _tz
+    db.documents.update_one(
+        {"_id": ObjectId(document_id)},
+        {"$set": {
+            "status": "processing",
+            "worker_pid": os.getpid(),
+            "processing_started_at": _dt.now(_tz.utc),
+            "updated_at": _dt.now(_tz.utc),
+            "error_message": None,
+        }}
+    )
+
+    ws_id = str(doc["workspace_id"]) if doc.get("workspace_id") else None
+    background_tasks.add_task(
+        _process_document_in_background,
+        document_id=str(doc["_id"]),
+        dest_path=dest_path,
+        file_type=doc.get("file_type", "txt"),
+        original_filename=doc.get("original_filename", "document"),
+        target_workspace_id=ws_id,
+    )
+
+    return {
+        "success": True,
+        "message": "Document reindexing scheduled",
+        "data": {
+            "document_id": str(doc["_id"]),
+            "status": "processing",
+        }
+    }
 
 
 @router.delete("/{document_id}")

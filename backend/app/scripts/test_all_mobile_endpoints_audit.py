@@ -54,8 +54,24 @@ def run_audit():
     refresh_token = None
     headers = {}
 
+    temp_email = f"audit_runner_{int(time.time())}@localmind.ai"
+    temp_password = "AuditPassword123!"
+
+    # Register dynamic test user first
     try:
-        r = requests.post(f"{BASE_URL}/api/auth/login", json={"email": "anuj@gmail.com", "password": "11111111"}, timeout=5)
+        r = requests.post(f"{BASE_URL}/api/auth/register", json={
+            "name": "Audit Runner",
+            "email": temp_email,
+            "password": temp_password
+        }, timeout=5)
+        passed = r.status_code in (200, 201) and r.json().get("success") is True
+        record("POST /api/auth/register", passed, f"Status: {r.status_code}, Email: {temp_email}")
+    except Exception as e:
+        record("POST /api/auth/register", False, str(e))
+
+    # Login with newly registered user
+    try:
+        r = requests.post(f"{BASE_URL}/api/auth/login", json={"email": temp_email, "password": temp_password}, timeout=5)
         data = r.json()
         token = data.get("data", {}).get("access_token")
         refresh_token = data.get("data", {}).get("refresh_token")
@@ -86,22 +102,8 @@ def run_audit():
     except Exception as e:
         record("POST /api/auth/refresh", False, str(e))
 
-    # Auth Register (test temp user)
-    temp_email = f"audit_test_{int(time.time())}@example.com"
-    try:
-        r = requests.post(f"{BASE_URL}/api/auth/register", json={
-            "name": "Audit Test",
-            "email": temp_email,
-            "password": "Password123!"
-        }, timeout=5)
-        passed = r.status_code == 200 and r.json().get("success") is True
-        record("POST /api/auth/register", passed, f"Status: {r.status_code}, Email: {temp_email}")
-    except Exception as e:
-        record("POST /api/auth/register", False, str(e))
-
     # 3. Workspaces Management
     print("\n[GROUP 3] Workspaces Management")
-    existing_ws_id = "6ad4aa530118435bb2e0d81d" # MCA 3
     test_ws_id = None
 
     try:
@@ -124,7 +126,7 @@ def run_audit():
     except Exception as e:
         record("POST /api/workspaces", False, str(e))
 
-    target_ws = test_ws_id or existing_ws_id
+    target_ws = test_ws_id
     try:
         r = requests.get(f"{BASE_URL}/api/workspaces/{target_ws}", headers=headers, timeout=5)
         ws_info = r.json().get("data", {})
@@ -134,17 +136,16 @@ def run_audit():
         record(f"GET /api/workspaces/{target_ws}", False, str(e))
 
     try:
-        r = requests.get(f"{BASE_URL}/api/workspaces/{existing_ws_id}/documents", headers=headers, timeout=5)
+        r = requests.get(f"{BASE_URL}/api/workspaces/{target_ws}/documents", headers=headers, timeout=5)
         docs = r.json().get("data", [])
         passed = r.status_code == 200 and isinstance(docs, list)
-        record(f"GET /api/workspaces/{existing_ws_id}/documents", passed, f"Attached docs: {len(docs)}")
+        record(f"GET /api/workspaces/{target_ws}/documents", passed, f"Attached docs: {len(docs)}")
     except Exception as e:
-        record(f"GET /api/workspaces/{existing_ws_id}/documents", False, str(e))
+        record(f"GET /api/workspaces/{target_ws}/documents", False, str(e))
 
     # 4. Document Operations
     print("\n[GROUP 4] Document Operations & Provenance")
     sample_doc_id = None
-    existing_doc_id = "6ad4aaa50118435bb2e0d820" # DAA-Notes.pdf
 
     try:
         r = requests.get(f"{BASE_URL}/api/documents", headers=headers, timeout=5)
@@ -166,7 +167,8 @@ def run_audit():
             "Dynamic programming solves problems by combining solutions to subproblems."
         )
         files = {"file": ("algo_audit_notes.txt", doc_content.encode("utf-8"), "text/plain")}
-        r = requests.post(f"{BASE_URL}/api/documents/upload", files=files, headers=headers, timeout=10)
+        form_data = {"workspace_id": target_ws} if target_ws else {}
+        r = requests.post(f"{BASE_URL}/api/documents/upload", files=files, data=form_data, headers=headers, timeout=15)
         data = r.json().get("data", {})
         sample_doc_id = data.get("document_id") or data.get("id") or data.get("_id")
         passed = r.status_code == 200 and bool(sample_doc_id)
@@ -177,12 +179,12 @@ def run_audit():
     # Check status
     if sample_doc_id:
         try:
-            for _ in range(15):
+            for _ in range(25):
                 st = requests.get(f"{BASE_URL}/api/documents/{sample_doc_id}/status", headers=headers, timeout=5)
                 st_data = st.json().get("data", {})
                 if st_data.get("status") == "ready":
                     break
-                time.sleep(0.4)
+                time.sleep(0.5)
             passed = st.status_code == 200 and st_data.get("status") == "ready"
             record("GET /api/documents/{id}/status", passed, f"Status: {st_data.get('status')}")
         except Exception as e:
@@ -198,7 +200,7 @@ def run_audit():
             record("GET /api/documents/{id}/chunks", False, str(e))
 
     # Entity Extraction
-    eval_doc_id = sample_doc_id or existing_doc_id
+    eval_doc_id = sample_doc_id
     try:
         r = requests.post(f"{BASE_URL}/api/documents/{eval_doc_id}/extract-entities", headers=headers, timeout=10)
         ent_data = r.json().get("data", {})
@@ -241,10 +243,10 @@ def run_audit():
     except Exception as e:
         record("GET /api/documents/{id}/download", False, str(e))
 
-    # 5. Studio AI Endpoints (Flashcards, Quiz, Mindmap, Study Guide)
+    # 5. Studio AI Endpoints (Flashcards, Quiz, Study Guide)
     print("\n[GROUP 5] Studio Synthesis Endpoints")
     try:
-        r = requests.post(f"{BASE_URL}/api/workspaces/{existing_ws_id}/flashcards", json={"count": 3}, headers=headers, timeout=30)
+        r = requests.post(f"{BASE_URL}/api/workspaces/{target_ws}/flashcards", json={"count": 3}, headers=headers, timeout=30)
         f_data = r.json().get("data", {})
         cards = f_data.get("flashcards", [])
         passed = r.status_code == 200 and isinstance(cards, list) and len(cards) > 0
@@ -253,7 +255,7 @@ def run_audit():
         record("POST /api/workspaces/{id}/flashcards", False, str(e))
 
     try:
-        r = requests.post(f"{BASE_URL}/api/workspaces/{existing_ws_id}/quiz", json={"count": 3}, headers=headers, timeout=30)
+        r = requests.post(f"{BASE_URL}/api/workspaces/{target_ws}/quiz", json={"count": 3}, headers=headers, timeout=30)
         q_data = r.json().get("data", {})
         quiz = q_data.get("quiz", [])
         passed = r.status_code == 200 and isinstance(quiz, list) and len(quiz) > 0
@@ -262,20 +264,13 @@ def run_audit():
         record("POST /api/workspaces/{id}/quiz", False, str(e))
 
     try:
-        r = requests.post(f"{BASE_URL}/api/workspaces/{existing_ws_id}/mindmap", headers=headers, timeout=30)
-        m_data = r.json().get("data", {})
-        mermaid = m_data.get("mermaid", "") or m_data.get("mindmap", "")
-        passed = r.status_code == 200 and len(mermaid) > 0
-        record("POST /api/workspaces/{id}/mindmap", passed, f"Mermaid code length: {len(mermaid)}")
-    except Exception as e:
-        record("POST /api/workspaces/{id}/mindmap", False, str(e))
-
-    try:
-        r = requests.post(f"{BASE_URL}/api/workspaces/{existing_ws_id}/study-guide", headers=headers, timeout=30)
+        r = requests.post(f"{BASE_URL}/api/workspaces/{target_ws}/study-guide", headers=headers, timeout=60)
         sg_data = r.json().get("data", {})
-        guide = sg_data.get("study_guide", "") or sg_data.get("guide", "")
-        passed = r.status_code == 200 and len(guide) > 0
-        record("POST /api/workspaces/{id}/study-guide", passed, f"Study guide length: {len(guide)}")
+        fc = sg_data.get("flashcards", [])
+        qz = sg_data.get("quiz", [])
+        guide_text = sg_data.get("study_guide", "") or sg_data.get("guide", "")
+        passed = r.status_code == 200 and (len(fc) > 0 or len(qz) > 0 or len(guide_text) > 0)
+        record("POST /api/workspaces/{id}/study-guide", passed, f"Flashcards: {len(fc)}, Quiz: {len(qz)}")
     except Exception as e:
         record("POST /api/workspaces/{id}/study-guide", False, str(e))
 
@@ -314,7 +309,7 @@ def run_audit():
 
     # C. SSE Streaming Workspace Chat
     try:
-        r = requests.post(f"{BASE_URL}/api/workspaces/{existing_ws_id}/ask", json={
+        r = requests.post(f"{BASE_URL}/api/workspaces/{target_ws}/ask", json={
             "question": "What is the worst case time complexity of Merge Sort?",
             "stream": True
         }, headers=headers, stream=True, timeout=30)
@@ -335,7 +330,7 @@ def run_audit():
 
     # D. Document Ask (SSE RAG)
     try:
-        r = requests.post(f"{BASE_URL}/api/documents/{existing_doc_id}/ask", json={
+        r = requests.post(f"{BASE_URL}/api/documents/{sample_doc_id}/ask", json={
             "question": "What is Big O notation?",
             "stream": True
         }, headers=headers, stream=True, timeout=30)
@@ -374,8 +369,8 @@ def run_audit():
     try:
         r = requests.get(f"{BASE_URL}/api/search/vector-stats", headers=headers, timeout=5)
         stat_data = r.json().get("data", {})
-        passed = r.status_code == 200 and "total_documents" in stat_data
-        record("GET /api/search/vector-stats", passed, f"Total docs indexed: {stat_data.get('total_documents')}")
+        passed = r.status_code == 200 and ("total_indices_on_disk" in stat_data or "storage_size_bytes" in stat_data)
+        record("GET /api/search/vector-stats", passed, f"Total indices: {stat_data.get('total_indices_on_disk')}, storage: {stat_data.get('storage_size_mb')} MB")
     except Exception as e:
         record("GET /api/search/vector-stats", False, str(e))
 
@@ -410,7 +405,7 @@ def run_audit():
     try:
         r = requests.post(f"{BASE_URL}/api/mobile/notes/sync", json={
             "transcription": "Meeting note: revise algorithm time complexity chapter for exam."
-        }, headers=headers, timeout=10)
+        }, headers=headers, timeout=40)
         passed = r.status_code == 200 and r.json().get("success") is True
         record("POST /api/mobile/notes/sync", passed, f"Status: {r.status_code}")
     except Exception as e:
@@ -419,7 +414,7 @@ def run_audit():
     try:
         r = requests.post(f"{BASE_URL}/api/mobile/notifications/sync", json={
             "notifications": [{"title": "Alert", "text": "Library book return reminder", "timestamp": "2026-10-19T10:00:00"}]
-        }, headers=headers, timeout=10)
+        }, headers=headers, timeout=40)
         passed = r.status_code == 200 and r.json().get("success") is True
         record("POST /api/mobile/notifications/sync", passed, f"Status: {r.status_code}")
     except Exception as e:

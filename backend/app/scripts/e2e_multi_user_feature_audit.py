@@ -7,16 +7,19 @@ LocalMind AI application features concurrently against the live server:
 3. Document Ingestion (Upload, Chunking, Indexing)
 4. Flashcard Generation (Correctness, Front/Back schema, Difficulty, Topic relevance)
 5. Quiz Generation (4 options, correct_answer_index, explanations)
-6. Workspace Summarization & Concept Mindmap
+6. Workspace Summarization
 7. Real-Time Streaming RAG Chat (SSE deltas, Citations, Token latency)
 8. Multi-Tenant Cross-User Data Isolation (Zero leakage, Abstention on cross-domain questions)
 """
 
+import os
 import sys
 import time
 import json
 import requests
 from typing import Dict, Any
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -42,7 +45,7 @@ def register_and_login(name: str, email: str, password: str) -> Dict[str, str]:
         f"{BASE_URL}/api/auth/register",
         json={"name": name, "email": email, "password": password}
     )
-    if reg_res.status_code not in (200, 201, 400): # 400 if already registered
+    if reg_res.status_code not in (200, 201, 400, 409): # 400/409 if already registered
         raise RuntimeError(f"Register failed: {reg_res.text}")
 
     # Login
@@ -149,7 +152,7 @@ def main():
     # 4. Document Ingestion
     log_step("3. Document Ingestion, Chunking & Indexing")
     # Upload photosynthesis text for Alpha
-    with open("scripts/test_data/biology_photosynthesis.txt", "rb") as f:
+    with open(os.path.join(SCRIPT_DIR, "test_data", "biology_photosynthesis.txt"), "rb") as f:
         up_alpha = requests.post(
             f"{BASE_URL}/api/documents/upload",
             headers=auth_headers(user_alpha["token"]),
@@ -160,7 +163,7 @@ def main():
     log_substep(f"Uploaded Alpha Document: ID={alpha_doc_id}")
 
     # Upload Kepler text for Beta
-    with open("scripts/test_data/astronomy_kepler_laws.txt", "rb") as f:
+    with open(os.path.join(SCRIPT_DIR, "test_data", "astronomy_kepler_laws.txt"), "rb") as f:
         up_beta = requests.post(
             f"{BASE_URL}/api/documents/upload",
             headers=auth_headers(user_beta["token"]),
@@ -269,13 +272,6 @@ def main():
     summary_text = sum_res["data"].get("summary") or sum_res["data"].get("answer", "")
     assert_true(len(summary_text) > 40, f"Workspace summary generated ({len(summary_text)} chars)")
     assert_true("photosynthe" in summary_text.lower() or "chloroplast" in summary_text.lower() or "energy" in summary_text.lower(), "Summary is accurately grounded in photosynthesis")
-
-    mindmap_res = requests.post(
-        f"{BASE_URL}/api/workspaces/{alpha_ws_id}/mindmap",
-        headers=auth_headers(user_alpha["token"])
-    ).json()
-    mermaid = mindmap_res["data"].get("mermaid") or mindmap_res["data"].get("mindmap", "")
-    assert_true("graph TD" in mermaid or "-->" in mermaid, "Mindmap returns valid Mermaid.js graph syntax")
 
     # 8. End-to-End Live Streaming Workspace Chat (SSE)
     log_step("7. Live Streaming RAG Workspace Chat (SSE)")

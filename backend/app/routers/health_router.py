@@ -1,3 +1,5 @@
+import socket
+
 from fastapi import APIRouter
 
 from database import is_db_connected
@@ -14,6 +16,9 @@ def health():
         "success": True,
         "message": "Success",
         "data": {
+            "service": "localmind-ai",
+            "port": 8000,
+            "hostname": socket.gethostname(),
             "status": "healthy" if (db_ok and ollama_ok) else "degraded",
             "database": "connected" if db_ok else "disconnected",
             "engine": "sqlite (WAL mode)",
