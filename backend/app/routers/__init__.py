@@ -1,0 +1,14 @@
+from .auth_router import router as auth_router
+from .chat_router import router as chat_router
+from .document_router import router as document_router
+from .health_router import router as health_router
+from .memory_router import router as memory_router
+from .automation_router import router as automation_router
+from .workspace_router import router as workspace_router
+from .stream_router import router as stream_router
+from .mobile_router import router as mobile_router
+from .mobile_router import voice_router as voice_router
+from .user_graph_router import router as user_graph_router
+from .search_router import router as search_router
+from .ai_router import router as ai_router
+from .admin_router import router as admin_router

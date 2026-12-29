@@ -1,0 +1,12 @@
+from datetime import datetime, timezone
+
+
+def new_user_document(name: str, email: str, password_hash: str) -> dict:
+    now = datetime.now(timezone.utc)
+    return {
+        "name": name,
+        "email": email.lower().strip(),
+        "password_hash": password_hash,
+        "created_at": now,
+        "updated_at": now,
+    }

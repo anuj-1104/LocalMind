@@ -1,0 +1,52 @@
+# Environments & Dependencies
+.venv/
+env/
+venv/
+ENV/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Local Environment Secrets
+.env
+.env.example
+.env.local
+
+.jwt_secret
+
+# Databases & Backups
+*.db
+*.db-shm
+*.db-wal
+*.db.bak
+*.db.pre_cleanup_bak
+backups/
+app/backups/*
+!app/backups/.gitkeep
+app.pre_fix_backup_*/
+
+# Runtime File Uploads & Vector Store
+uploads/documents/*
+uploads/images/*
+!uploads/documents/.gitkeep
+!uploads/images/.gitkeep
+vector_store/*
+!vector_store/.gitkeep
+app/uploads/*
+!app/uploads/.gitkeep
+app/vector_store/*
+!app/vector_store/.gitkeep
+*.pt
+
+# Test Reports & Generated Evaluation Outputs
+*_report.json
+eval_*_results.json
+*eval.json
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
